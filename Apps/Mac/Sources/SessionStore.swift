@@ -68,6 +68,11 @@ final class SessionStore {
 
     private var server: PulseListenerServer?
 
+    /// The most requests that the session keeps, and the most bytes of their bodies. Above a limit,
+    /// the oldest requests go, so that the memory of the app has a limit. The Pause queue has the same limits.
+    static let maxRequests = 10_000
+    static let maxBodyBytes = 500 * 1024 * 1024
+
     /// Start the listener. Second call does nothing while one is already running.
     func startListening() {
         guard server == nil else { return }
@@ -106,8 +111,10 @@ final class SessionStore {
                 } else {
                     pausedUpdates.append(request)
                 }
+                removeOldestPausedUpdates()
             } else {
                 apply(request)
+                removeOldestRequests()
             }
         }
     }
@@ -124,11 +131,37 @@ final class SessionStore {
         }
     }
 
+    /// Remove the oldest rows until the table is within `maxRequests` and `maxBodyBytes`.
+    /// The newest row always stays. A removed row that the inspector shows is no longer selected.
+    private func removeOldestRequests() {
+        var bodyBytes = requests.reduce(0) { $0 + Self.bodySize(of: $1) }
+        while requests.count > 1, requests.count > Self.maxRequests || bodyBytes > Self.maxBodyBytes {
+            let removed = requests.removeLast()
+            bodyBytes -= Self.bodySize(of: removed)
+            if removed.id == selectedRequestID {
+                selectedRequestID = nil
+            }
+        }
+    }
+
+    /// The same limits for the updates that wait for Resume. The table does not change while paused.
+    private func removeOldestPausedUpdates() {
+        var bodyBytes = pausedUpdates.reduce(0) { $0 + Self.bodySize(of: $1) }
+        while pausedUpdates.count > 1, pausedUpdates.count > Self.maxRequests || bodyBytes > Self.maxBodyBytes {
+            bodyBytes -= Self.bodySize(of: pausedUpdates.removeFirst())
+        }
+    }
+
+    private static func bodySize(of request: CapturedRequest) -> Int {
+        (request.requestBody?.count ?? 0) + (request.responseBody?.count ?? 0)
+    }
+
     /// Pause: the table, its counts, and running rows stop changing. Resume: the waiting updates apply in order.
     func togglePause() {
         if isPaused {
             pausedUpdates.forEach(apply)
             pausedUpdates.removeAll()
+            removeOldestRequests()
         }
         isPaused.toggle()
     }

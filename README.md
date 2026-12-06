@@ -77,6 +77,7 @@ An app in the iOS Simulator runs on your Mac. For that app, the address `127.0.0
 - NetworkTrail shows only `URLSession` traffic.
 - `NetworkTrail.app` must be in `/Applications`.
 - Only one copy of NetworkTrail can receive traffic at a time. The other copies show an error.
+- NetworkTrail keeps the newest 10,000 requests and up to 500 MB of bodies. It removes older requests from the table.
 - If your app also contains Pulse, your app can stop with an error.
 
 ## Report a bug or a crash
