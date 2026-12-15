@@ -11,6 +11,9 @@ struct RequestInspector: View {
     /// The last tab that the user chose. It stays for the next request and after NetworkTrail starts again.
     /// Response at the first start: it is the tab that a developer usually needs.
     @AppStorage("inspector.tab") private var tab = InspectorTab.response
+    /// True while the Headers sections are open. Folded at each start: users look at the body first.
+    /// It stays open or folded while the user selects other requests.
+    @State private var showsHeaders = false
 
     var body: some View {
         if let request = store.selectedRequest {
@@ -65,7 +68,12 @@ struct RequestInspector: View {
             Text("No response")
                 .foregroundStyle(.secondary)
         } else {
-            NameValueList(title: "Headers", rows: sortedRows(request.responseHeaders), separator: ": ")
+            NameValueList(
+                title: "Headers",
+                rows: sortedRows(request.responseHeaders),
+                separator: ": ",
+                isExpanded: $showsHeaders
+            )
             BodySection(data: request.responseBody)
         }
     }
@@ -81,7 +89,12 @@ struct RequestInspector: View {
                 separator: "="
             )
         }
-        NameValueList(title: "Headers", rows: sortedRows(request.requestHeaders), separator: ": ")
+        NameValueList(
+            title: "Headers",
+            rows: sortedRows(request.requestHeaders),
+            separator: ": ",
+            isExpanded: $showsHeaders
+        )
         BodySection(data: request.requestBody)
     }
 
@@ -237,34 +250,60 @@ private struct ErrorBanner: View {
 }
 
 /// "Headers · 6", then names and values in two aligned columns, or "None".
+/// With `isExpanded`, the title is a disclosure row (a click on the title also opens or folds it),
+/// and the rows show only while it is open.
 /// Right-click a row: Copy Value, or Copy All with one "name<separator>value" line for each row.
 private struct NameValueList: View {
     let title: String
     let rows: [(name: String, value: String)]
     let separator: String
+    var isExpanded: Binding<Bool>?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text("\(title) · \(rows.count)")
-                .font(.headline)
-            if rows.isEmpty {
-                Text("None")
-                    .foregroundStyle(.secondary)
-            } else {
-                Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 12, verticalSpacing: 4) {
-                    ForEach(rows.indices, id: \.self) { index in
-                        let row = rows[index]
-                        GridRow {
-                            Text(row.name)
-                                .foregroundStyle(.secondary)
-                                .contextMenu { menu(for: row) }
-                            Text(row.value)
-                                .contextMenu { menu(for: row) }
-                        }
+        if let isExpanded {
+            DisclosureGroup(isExpanded: isExpanded) {
+                content
+                    .padding(.top, 6)
+            } label: {
+                Button {
+                    isExpanded.wrappedValue.toggle()
+                } label: {
+                    titleText
+                }
+                .buttonStyle(.plain)
+            }
+        } else {
+            VStack(alignment: .leading, spacing: 6) {
+                titleText
+                content
+            }
+        }
+    }
+
+    private var titleText: some View {
+        Text("\(title) · \(rows.count)")
+            .font(.headline)
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        if rows.isEmpty {
+            Text("None")
+                .foregroundStyle(.secondary)
+        } else {
+            Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 12, verticalSpacing: 4) {
+                ForEach(rows.indices, id: \.self) { index in
+                    let row = rows[index]
+                    GridRow {
+                        Text(row.name)
+                            .foregroundStyle(.secondary)
+                            .contextMenu { menu(for: row) }
+                        Text(row.value)
+                            .contextMenu { menu(for: row) }
                     }
                 }
-                .font(.callout.monospaced())
             }
+            .font(.callout.monospaced())
         }
     }
 
