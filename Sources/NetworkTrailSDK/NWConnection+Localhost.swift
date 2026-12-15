@@ -1,4 +1,5 @@
 #if DEBUG
+import Foundation
 import Network
 import NetworkTrailProtocol
 
@@ -29,6 +30,26 @@ extension NWConnection {
         }
         connection.cancel()
         return nil
+    }
+
+    /// Waits for the first packet. True when it is a server hello: other programs on the port do not send one,
+    /// so the sender gives them no traffic. A task cancel closes the connection and gives false.
+    func receiveServerHello() async -> Bool {
+        await withTaskCancellationHandler {
+            await withCheckedContinuation { continuation in
+                receive(minimumIncompleteLength: 5, maximumLength: 65_536) { data, _, _, _ in
+                    guard let data, let (packet, _) = try? PulsePacketCodec.decode(buffer: data),
+                          packet.code == PulsePacketCode.serverHello.rawValue,
+                          (try? JSONDecoder().decode(PulseServerHello.self, from: packet.body)) != nil else {
+                        continuation.resume(returning: false)
+                        return
+                    }
+                    continuation.resume(returning: true)
+                }
+            }
+        } onCancel: {
+            cancel()
+        }
     }
 
     /// Read and drop incoming data. Returns when the peer closes the connection or the task is cancelled.

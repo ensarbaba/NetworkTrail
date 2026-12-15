@@ -44,21 +44,25 @@ actor LocalhostSender {
         }
     }
 
-    /// Connect, send the hello and the waiting packets, and wait until the connection closes. Then repeat.
+    /// Connect, send the hello, wait for the server hello, then send the waiting packets and wait until the
+    /// connection closes. Then repeat.
     private func keepConnected() async {
         while !Task.isCancelled {
             if let readyConnection = await NWConnection.openLocalhost(queue: Self.networkQueue) {
-                connection = readyConnection
                 readyConnection.send(
                     content: ClientHello.current().packet,
                     completion: .contentProcessed { _ in }
                 )
-                let packets = pendingPackets
-                pendingPackets.removeAll()
-                pendingBytes = 0
-                packets.forEach(send)
-                await readyConnection.waitUntilClosed()
-                connection = nil
+                // Another program can hold the port while NetworkTrail does not run. It gets no traffic.
+                if await readyConnection.receiveServerHello() {
+                    connection = readyConnection
+                    let packets = pendingPackets
+                    pendingPackets.removeAll()
+                    pendingBytes = 0
+                    packets.forEach(send)
+                    await readyConnection.waitUntilClosed()
+                    connection = nil
+                }
                 readyConnection.cancel()
             }
             try? await Task.sleep(for: Self.retryDelay)
