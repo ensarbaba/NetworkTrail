@@ -16,7 +16,8 @@ struct RequestInspector: View {
     @State private var showsHeaders = false
 
     var body: some View {
-        if let request = store.selectedRequest {
+        // The header, the tabs, and the copy buttons use the request with masked secrets.
+        if let request = store.selectedRequest.map({ store.displayed($0) }) {
             let insights = store.insights
             VStack(alignment: .leading, spacing: 0) {
                 InspectorHeader(
@@ -149,11 +150,19 @@ private struct InspectorHeader: View {
                 .textSelection(.enabled)
             Text(startText)
                 .foregroundStyle(.secondary)
-            // One row when the three buttons fit. In a narrow inspector, Copy Request and Response
-            // goes to a second row, so that no label is cut.
+            // One row when the four buttons fit. In a narrower inspector, Copy Request and Response
+            // goes to a second row, then Show Secrets to a third, so that no label is cut.
             ViewThatFits(in: .horizontal) {
                 HStack {
                     copyURLAndCurlButtons
+                    copyRequestAndResponseButton
+                    secretsButton
+                }
+                VStack(alignment: .leading) {
+                    HStack {
+                        copyURLAndCurlButtons
+                        secretsButton
+                    }
                     copyRequestAndResponseButton
                 }
                 VStack(alignment: .leading) {
@@ -161,6 +170,7 @@ private struct InspectorHeader: View {
                         copyURLAndCurlButtons
                     }
                     copyRequestAndResponseButton
+                    secretsButton
                 }
             }
             .controlSize(.small)
@@ -177,6 +187,19 @@ private struct InspectorHeader: View {
 
     private var copyRequestAndResponseButton: some View {
         Button("Copy Request and Response") { Pasteboard.copy(store.requestAndResponseText(of: request)) }
+    }
+
+    /// Shows the real secret values in all requests, or masks them again (`SessionStore.showsSecrets`).
+    private var secretsButton: some View {
+        Button(
+            store.showsSecrets ? "Hide Secrets" : "Show Secrets",
+            systemImage: store.showsSecrets ? "eye.slash" : "eye"
+        ) {
+            store.showsSecrets.toggle()
+        }
+        .help(store.showsSecrets
+            ? "Mask tokens, passwords, keys, and cookies in all requests"
+            : "Show the real tokens, passwords, keys, and cookies in all requests")
     }
 
     /// Duration and response size, only the ones that are known.

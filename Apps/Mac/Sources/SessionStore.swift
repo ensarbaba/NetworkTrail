@@ -58,6 +58,8 @@ final class SessionStore {
     var hiddenHosts = HiddenHostsStorage.load() {
         didSet { HiddenHostsStorage.save(hiddenHosts) }
     }
+    /// True while the views show the real secret values. Not saved: each start masks them.
+    var showsSecrets = false
     /// Why the listener cannot accept connections, and when. Nil while it works.
     var listenerFailure: ListenerFailure?
     /// True while the Setup Snippet sheet shows. The button in the bottom bar and the File menu set it.
@@ -272,6 +274,17 @@ final class SessionStore {
                 || $0.method.localizedCaseInsensitiveContains(trimmed)
                 || ($0.statusCode.map(String.init) ?? "").contains(trimmed)
         }
+    }
+
+    /// `request` as the inspector shows and copies it: secret values masked unless `showsSecrets` is true.
+    /// The health rules, the duplicates, and the search use the real request.
+    func displayed(_ request: CapturedRequest) -> CapturedRequest {
+        showsSecrets ? request : request.redacted()
+    }
+
+    /// Like `displayed(_:)`, but only the URL is masked: for table rows, which show no headers or bodies.
+    func displayedRow(_ request: CapturedRequest) -> CapturedRequest {
+        showsSecrets ? request : request.redactingURL()
     }
 
     /// The text of Copy Request and Response: `request` and its response as HTTP message text, with its app.

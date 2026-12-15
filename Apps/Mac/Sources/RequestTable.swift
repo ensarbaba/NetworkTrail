@@ -75,10 +75,11 @@ struct RequestTable: View {
             .customizationID("host")
             .defaultVisibility(secondaryColumnVisibility)
             TableColumn("Path") { request in
-                Text(request.pathAndQuery)
+                let row = store.displayedRow(request)
+                Text(row.pathAndQuery)
                     .lineLimit(1)
                     .truncationMode(.middle)
-                    .help(request.url)
+                    .help(row.url)
             }
             .customizationID("path")
             .disabledCustomizationBehavior(.visibility)
@@ -115,7 +116,7 @@ struct RequestTable: View {
             }
         }
         .contextMenu(forSelectionType: CapturedRequest.ID.self) { ids in
-            if ids.count == 1, let request = store.requests.first(where: { ids.contains($0.id) }) {
+            if ids.count == 1, let request = store.requests.first(where: { ids.contains($0.id) }).map({ store.displayed($0) }) {
                 Button("Copy URL") { Pasteboard.copy(request.url) }
                 Button("Copy as cURL") { Pasteboard.copy(CurlBuilder.make(from: request)) }
                 Button("Copy Request and Response") { Pasteboard.copy(store.requestAndResponseText(of: request)) }
