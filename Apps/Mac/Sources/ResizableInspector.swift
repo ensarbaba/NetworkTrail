@@ -89,9 +89,11 @@ private struct InspectorResizeHandle: View {
                             }
                     )
                     .accessibilityRepresentation {
+                        // A slider with an empty range (min == max) stops the app. In a narrow window
+                        // `upperLimit` is `InspectorWidth.min`, so the range gets one step more; `clamped` still applies.
                         Slider(
                             value: Binding(get: { width }, set: { width = clamped($0) }),
-                            in: InspectorWidth.min...upperLimit,
+                            in: InspectorWidth.min...Swift.max(upperLimit, InspectorWidth.min + 20),
                             step: 20
                         ) {
                             Text("Inspector width")
