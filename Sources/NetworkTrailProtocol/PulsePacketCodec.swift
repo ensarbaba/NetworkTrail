@@ -1,5 +1,6 @@
 // Compatible with Pulse RemoteLogger (MIT, Alexander Grebenyuk). See NOTICE.
 
+import Compression
 import Foundation
 import Pulse
 
@@ -43,7 +44,7 @@ package struct PulsePacket {
 ///
 /// On the wire a packet is: 1 type byte, 4-byte big-endian length, then a compressed body.
 package enum PulsePacketCodec {
-    /// The largest compressed body that `decode` accepts. A larger length is not a packet of the SDK:
+    /// The largest body that `decode` accepts, compressed and decompressed. A larger length is not a packet of the SDK:
     /// for example, the first bytes of an HTTP request read as a length of more than 1 GB.
     package static let maximumBodySize = 256 * 1024 * 1024
 
@@ -76,7 +77,7 @@ package enum PulsePacketCodec {
             throw PulsePacketParsingError.notEnoughData
         }
         let compressed = buffer.fromIndex(headerSize, size: Int(contentSize))
-        let body = try compressed.decompressedLZFSE()
+        let body = try compressed.decompressedLZFSE(limit: maximumBodySize)
         return (PulsePacket(code: code, body: body), compressedLength)
     }
 }
@@ -183,8 +184,20 @@ extension Data {
         try (self as NSData).compressed(using: .lzfse) as Data
     }
 
-    func decompressedLZFSE() throws -> Data {
-        try (self as NSData).decompressed(using: .lzfse) as Data
+    /// Stops with `unsupportedContentSize` as soon as the output is larger than `limit`,
+    /// so a small packet cannot become gigabytes in memory.
+    package func decompressedLZFSE(limit: Int) throws -> Data {
+        var output = Data()
+        let filter = try OutputFilter(.decompress, using: .lzfse) { chunk in
+            guard let chunk else { return }
+            guard output.count + chunk.count <= limit else {
+                throw PulsePacketParsingError.unsupportedContentSize
+            }
+            output.append(chunk)
+        }
+        try filter.write(self)
+        try filter.finalize()
+        return output
     }
 }
 

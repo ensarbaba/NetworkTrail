@@ -61,6 +61,14 @@ struct PulseNetworkMessageCodecTests {
         }
     }
 
+    @Test func decompressionStopsAboveTheLimit() throws {
+        let compressed = try (Data(count: 1_000) as NSData).compressed(using: .lzfse) as Data
+        #expect(try compressed.decompressedLZFSE(limit: 1_000) == Data(count: 1_000))
+        #expect(throws: PulsePacketParsingError.unsupportedContentSize) {
+            _ = try compressed.decompressedLZFSE(limit: 999)
+        }
+    }
+
     private func makeEvent(requestBody: Data?, responseBody: Data?) -> LoggerStore.Event.NetworkTaskCompleted {
         let url = URL(string: "https://example.com/post")!
         var request = URLRequest(url: url)
