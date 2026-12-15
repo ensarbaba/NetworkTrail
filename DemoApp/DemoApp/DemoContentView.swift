@@ -114,6 +114,7 @@ private enum DemoCall: CaseIterable, Identifiable {
     case serverError
     case badHost
     case image
+    case secrets
 
     var id: Self { self }
 
@@ -128,6 +129,7 @@ private enum DemoCall: CaseIterable, Identifiable {
         case .serverError: "Server error"
         case .badHost: "Bad host"
         case .image: "Image"
+        case .secrets: "Secrets"
         }
     }
 
@@ -152,15 +154,25 @@ private enum DemoCall: CaseIterable, Identifiable {
         // `.invalid` is a reserved top-level domain (RFC 2606), so the DNS lookup always fails.
         case .badHost: URL(string: "https://no-such-host.invalid/")!
         case .image: URL(string: "https://httpbin.org/image/png")!
+        // httpbin.org sends the request back, so the response has the secrets too. The values are fake.
+        case .secrets: URL(string: "https://httpbin.org/anything?access_token=demo-token&page=2")!
         }
     }
 
     var request: URLRequest {
         var request = URLRequest(url: url)
-        if self == .post {
+        switch self {
+        case .post:
             request.httpMethod = "POST"
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
             request.httpBody = Data(#"{"hello":"NetworkTrail"}"#.utf8)
+        case .secrets:
+            request.httpMethod = "POST"
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            request.setValue("Bearer demo-token", forHTTPHeaderField: "Authorization")
+            request.httpBody = Data(#"{"user":"demo","password":"demo-password"}"#.utf8)
+        default:
+            break
         }
         return request
     }
