@@ -11,7 +11,7 @@ import Pulse
 @MainActor
 public final class PulseListenerServer {
     /// Version string we put in our hello reply so the phone knows we speak protocol 4.
-    static let protocolVersionString = "4.0.0"
+    nonisolated static let protocolVersionString = "4.0.0"
 
     private var listener: NWListener?
     private var connections: [ObjectIdentifier: ClientConnection] = [:]
@@ -96,8 +96,10 @@ public final class PulseListenerServer {
     /// Wrap one accepted TCP connection as a `ClientConnection` and start reading packets.
     private func accept(_ nwConnection: NWConnection) {
         let client = ClientConnection(connection: nwConnection) { [weak self] event in
-            Task { @MainActor in
-                self?.handleClientEvent(event)
+            // DispatchQueue.main runs the events in order; separate Tasks do not promise an order,
+            // and a "completed" event before its "created" event would show the call as running again.
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated { self?.handleClientEvent(event) }
             }
         }
         connections[ObjectIdentifier(nwConnection)] = client
@@ -121,7 +123,9 @@ public final class PulseListenerServer {
 /// Reads: `PulsePacketCodec.decode` until a full packet is in the buffer.
 /// Writes: `PulsePacketCodec.encode` then `NWConnection.send`.
 /// Progress packets (`storeEventNetworkTaskProgressUpdated`) are ignored.
-@MainActor
+///
+/// Runs on its own serial queue, so that decompressing and decoding a large packet does not stop the UI.
+/// Only the finished events go to the main thread. All state of this class is used only on `queue`.
 private final class ClientConnection {
     /// Either the socket died, or we have a `SessionEvent` to forward.
     enum Event {
@@ -130,13 +134,14 @@ private final class ClientConnection {
     }
 
     private let connection: NWConnection
+    private let queue = DispatchQueue(label: "NetworkTrail.ClientConnection")
     private let onEvent: (Event) -> Void
     private var buffer = Data()
     private var clientID: String?
     private var clientLaunchedAt: Date?
     /// The start of each call in flight. Pulse gives a completed event the date of its end.
     private var startDates: [UUID: Date] = [:]
-    private var pingTask: Task<Void, Never>?
+    private var pingTimer: DispatchSourceTimer?
     private var isClosed = false
 
     init(connection: NWConnection, onEvent: @escaping (Event) -> Void) {
@@ -147,11 +152,9 @@ private final class ClientConnection {
     /// Start the Network.framework connection and the receive loop.
     func start() {
         connection.stateUpdateHandler = { [weak self] state in
-            Task { @MainActor in
-                self?.handleState(state)
-            }
+            self?.handleState(state)
         }
-        connection.start(queue: .main)
+        connection.start(queue: queue)
         receive()
     }
 
@@ -160,7 +163,7 @@ private final class ClientConnection {
     func close() {
         guard !isClosed else { return }
         isClosed = true
-        pingTask?.cancel()
+        pingTimer?.cancel()
         connection.cancel()
         if let clientID {
             onEvent(.inspector(.clientDisconnected(clientID)))
@@ -180,16 +183,14 @@ private final class ClientConnection {
     /// Keep reading TCP chunks until the connection ends.
     private func receive() {
         connection.receive(minimumIncompleteLength: 1, maximumLength: 65_535) { [weak self] data, _, isComplete, error in
-            Task { @MainActor in
-                guard let self else { return }
-                if let data, !data.isEmpty {
-                    self.process(data: data)
-                }
-                if isComplete || error != nil {
-                    self.close()
-                } else {
-                    self.receive()
-                }
+            guard let self else { return }
+            if let data, !data.isEmpty {
+                self.process(data: data)
+            }
+            if isComplete || error != nil {
+                self.close()
+            } else {
+                self.receive()
             }
         }
     }
@@ -307,14 +308,12 @@ private final class ClientConnection {
 
     /// Heartbeat: encode a ping packet every two seconds so the phone knows the Mac is still here.
     private func startPingLoop() {
-        pingTask?.cancel()
-        pingTask = Task { [weak self] in
-            while !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(2))
-                guard let self, !Task.isCancelled else { return }
-                self.send(code: .ping)
-            }
-        }
+        pingTimer?.cancel()
+        let timer = DispatchSource.makeTimerSource(queue: queue)
+        timer.schedule(deadline: .now() + 2, repeating: 2)
+        timer.setEventHandler { [weak self] in self?.send(code: .ping) }
+        timer.resume()
+        pingTimer = timer
     }
 
     private func send(code: PulsePacketCode) {
