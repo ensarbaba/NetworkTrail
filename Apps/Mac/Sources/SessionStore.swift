@@ -34,14 +34,23 @@ final class SessionStore {
     /// Apps that have said hello, latest launch first.
     var clients: [CapturedClient] = []
     /// HTTP rows from every client; the list view usually shows `filteredRequests`.
-    var requests: [CapturedRequest] = []
+    /// Each change builds the derived lists again, so change it once for many rows.
+    var requests: [CapturedRequest] = [] {
+        didSet { rebuildLists() }
+    }
     /// The sidebar selection.
-    var scope: RequestScope = .all
+    var scope: RequestScope = .all {
+        didSet { rebuildLists() }
+    }
     var selectedRequestID: UUID?
     /// Search text from the toolbar: matches URL, method, or status code (case-insensitive URL/method).
-    var filterText = ""
+    var filterText = "" {
+        didSet { rebuildLists() }
+    }
     /// The active health filter. Not saved: each start shows all requests.
-    var healthFilter = HealthFilter.all
+    var healthFilter = HealthFilter.all {
+        didSet { rebuildLists() }
+    }
     /// True while the table is paused: request updates wait in `pausedUpdates` until Resume.
     /// Not saved: each start is live.
     private(set) var isPaused = false
@@ -50,13 +59,19 @@ final class SessionStore {
     private var pausedUpdates: [CapturedRequest] = []
     /// The limits of the Slow and Duplicate rules. Saved on each change.
     var healthLimits = HealthLimits.saved {
-        didSet { healthLimits.save() }
+        didSet {
+            healthLimits.save()
+            rebuildLists()
+        }
     }
     /// The hosts that the user unchecked in the Hosts popover (`CapturedRequest.hostKey`), one set for all apps.
     /// Their requests are still captured, but no view shows or counts them. Saved on each change.
     /// A new host is not in the set, so it shows: nothing is hidden until the user hides it.
     var hiddenHosts = HiddenHostsStorage.load() {
-        didSet { HiddenHostsStorage.save(hiddenHosts) }
+        didSet {
+            HiddenHostsStorage.save(hiddenHosts)
+            rebuildLists()
+        }
     }
     /// True while the views show the real secret values. Not saved: each start masks them.
     var showsSecrets = false
@@ -115,35 +130,36 @@ final class SessionStore {
                 }
                 removeOldestPausedUpdates()
             } else {
-                apply(request)
-                removeOldestRequests()
+                apply([request])
             }
         }
     }
 
-    /// Insert a new row on top, or replace the row with the same ID.
-    private func apply(_ request: CapturedRequest) {
-        if let index = requests.firstIndex(where: { $0.id == request.id }) {
-            requests[index] = request
-        } else {
-            requests.insert(request, at: 0)
+    /// Insert each new row on top, or replace the row with the same ID. Then remove the oldest rows
+    /// until the table is within `maxRequests` and `maxBodyBytes`; the newest row always stays.
+    /// A removed row that the inspector shows is no longer selected.
+    /// The changes go to a copy, and `requests` changes once, so the derived lists are built once.
+    private func apply(_ updates: [CapturedRequest]) {
+        var rows = requests
+        for request in updates {
+            if let index = rows.firstIndex(where: { $0.id == request.id }) {
+                rows[index] = request
+            } else {
+                rows.insert(request, at: 0)
+            }
+            if selectedRequestID == nil, isShown(request) {
+                selectedRequestID = request.id
+            }
         }
-        if selectedRequestID == nil, isShown(request) {
-            selectedRequestID = request.id
-        }
-    }
-
-    /// Remove the oldest rows until the table is within `maxRequests` and `maxBodyBytes`.
-    /// The newest row always stays. A removed row that the inspector shows is no longer selected.
-    private func removeOldestRequests() {
-        var bodyBytes = requests.reduce(0) { $0 + Self.bodySize(of: $1) }
-        while requests.count > 1, requests.count > Self.maxRequests || bodyBytes > Self.maxBodyBytes {
-            let removed = requests.removeLast()
+        var bodyBytes = rows.reduce(0) { $0 + Self.bodySize(of: $1) }
+        while rows.count > 1, rows.count > Self.maxRequests || bodyBytes > Self.maxBodyBytes {
+            let removed = rows.removeLast()
             bodyBytes -= Self.bodySize(of: removed)
             if removed.id == selectedRequestID {
                 selectedRequestID = nil
             }
         }
+        requests = rows
     }
 
     /// The same limits for the updates that wait for Resume. The table does not change while paused.
@@ -161,9 +177,8 @@ final class SessionStore {
     /// Pause: the table, its counts, and running rows stop changing. Resume: the waiting updates apply in order.
     func togglePause() {
         if isPaused {
-            pausedUpdates.forEach(apply)
+            apply(pausedUpdates)
             pausedUpdates.removeAll()
-            removeOldestRequests()
         }
         isPaused.toggle()
     }
@@ -207,13 +222,6 @@ final class SessionStore {
         hiddenHosts = []
     }
 
-    /// Number of requests of each app, without the requests to hidden hosts.
-    var requestCounts: [CapturedClient.ID: Int] {
-        requests.filter(isShown).reduce(into: [:]) { counts, request in
-            counts[request.clientID, default: 0] += 1
-        }
-    }
-
     /// Remove the requests in `scope`, and the updates of `scope` that wait for Resume. The app rows stay.
     func clearRequests() {
         requests.removeAll(where: isInScope)
@@ -228,14 +236,51 @@ final class SessionStore {
         !scopedRequests.isEmpty || waitingRequestCount > 0
     }
 
-    /// Rows in `scope`, also the requests to hidden hosts. Clear removes all of them.
-    var scopedRequests: [CapturedRequest] {
-        requests.filter(isInScope)
-    }
+    // The derived lists. Each view reads them often, so `rebuildLists()` builds them once for each change
+    // of an input (`requests`, `scope`, `hiddenHosts`, `healthFilter`, `filterText`, `healthLimits`).
+    // With 10,000 rows, building them on each read took about 150 ms for each new request.
 
+    /// Rows in `scope`, also the requests to hidden hosts. Clear removes all of them.
+    private(set) var scopedRequests: [CapturedRequest] = []
     /// Rows in `scope` without the requests to hidden hosts, before the health filter and `filterText`.
-    var visibleRequests: [CapturedRequest] {
-        scopedRequests.filter(isShown)
+    private(set) var visibleRequests: [CapturedRequest] = []
+    /// Failed, slow, and duplicate requests in `visibleRequests`, before `filterText`.
+    private(set) var insights = SessionInsights(requests: [], limits: .defaults)
+    /// `visibleRequests` narrowed by `healthFilter` and `filterText`.
+    private(set) var filteredRequests: [CapturedRequest] = []
+    /// Number of requests of each app, without the requests to hidden hosts.
+    private(set) var requestCounts: [CapturedClient.ID: Int] = [:]
+
+    private func rebuildLists() {
+        // The host filter parses each URL, so it runs once, before the cheap scope filter.
+        let shown = requests.filter(isShown)
+        scopedRequests = requests.filter(isInScope)
+        visibleRequests = shown.filter(isInScope)
+        requestCounts = shown.reduce(into: [:]) { counts, request in
+            counts[request.clientID, default: 0] += 1
+        }
+        let insights = SessionInsights(requests: visibleRequests, limits: healthLimits)
+        self.insights = insights
+        var rows = visibleRequests
+        if healthFilter != .all {
+            rows = rows.filter { request in
+                switch healthFilter {
+                case .all: true
+                case .failed: insights.failed.contains(request.id)
+                case .slow: insights.slow.contains(request.id)
+                case .duplicates: insights.duplicates[request.id] != nil
+                }
+            }
+        }
+        let trimmed = filterText.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !trimmed.isEmpty {
+            rows = rows.filter {
+                $0.url.localizedCaseInsensitiveContains(trimmed)
+                    || $0.method.localizedCaseInsensitiveContains(trimmed)
+                    || ($0.statusCode.map(String.init) ?? "").contains(trimmed)
+            }
+        }
+        filteredRequests = rows
     }
 
     private func isInScope(_ request: CapturedRequest) -> Bool {
@@ -246,34 +291,6 @@ final class SessionStore {
     /// False when the user hid the host of `request`. Without hidden hosts, the URL is not parsed.
     private func isShown(_ request: CapturedRequest) -> Bool {
         hiddenHosts.isEmpty || !hiddenHosts.contains(request.hostKey)
-    }
-
-    /// Failed, slow, and duplicate requests in `visibleRequests`, before `filterText`.
-    var insights: SessionInsights {
-        SessionInsights(requests: visibleRequests, limits: healthLimits)
-    }
-
-    /// `visibleRequests` narrowed by `healthFilter` and `filterText`.
-    var filteredRequests: [CapturedRequest] {
-        var requests = visibleRequests
-        if healthFilter != .all {
-            let insights = self.insights
-            requests = requests.filter { request in
-                switch healthFilter {
-                case .all: true
-                case .failed: insights.failed.contains(request.id)
-                case .slow: insights.slow.contains(request.id)
-                case .duplicates: insights.duplicates[request.id] != nil
-                }
-            }
-        }
-        let trimmed = filterText.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return requests }
-        return requests.filter {
-            $0.url.localizedCaseInsensitiveContains(trimmed)
-                || $0.method.localizedCaseInsensitiveContains(trimmed)
-                || ($0.statusCode.map(String.init) ?? "").contains(trimmed)
-        }
     }
 
     /// `request` as the inspector shows and copies it: secret values masked unless `showsSecrets` is true.
