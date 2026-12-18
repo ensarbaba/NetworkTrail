@@ -49,7 +49,11 @@ let package = Package(
         ),
         .testTarget(
             name: "NetworkTrailSDKTests",
-            dependencies: ["NetworkTrailSDK"]
+            dependencies: [
+                "NetworkTrailSDK",
+                "NetworkTrailWire",
+                .product(name: "Pulse", package: "Pulse"),
+            ]
         ),
         .testTarget(
             name: "NetworkTrailWireTests",
