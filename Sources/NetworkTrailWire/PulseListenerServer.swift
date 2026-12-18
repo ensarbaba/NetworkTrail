@@ -126,7 +126,7 @@ public final class PulseListenerServer {
 ///
 /// Runs on its own serial queue, so that decompressing and decoding a large packet does not stop the UI.
 /// Only the finished events go to the main thread. All state of this class is used only on `queue`.
-private final class ClientConnection {
+final class ClientConnection {
     /// Either the socket died, or we have a `SessionEvent` to forward.
     enum Event {
         case disconnected(NWConnection)
@@ -198,7 +198,7 @@ private final class ClientConnection {
     /// Append bytes, then `PulsePacketCodec.decode` as many complete packets as we can.
     /// An incomplete packet stays in `buffer` for the next chunk.
     /// A packet that is too large or corrupt closes the connection.
-    private func process(data: Data) {
+    func process(data: Data) {
         buffer.append(data)
         do {
             while true {
