@@ -1,12 +1,11 @@
 import Foundation
-import NetworkTrailWire
 
 /// Builds a `curl` command the user can paste in Terminal from one captured HTTP request.
 ///
 /// Uses method, URL, request headers, and body. A binary body is base64 text that the shell decodes.
-enum CurlBuilder {
+public enum CurlBuilder {
     /// One-line `curl -X` with quoted URL, `-H` headers, and the body.
-    static func make(from request: CapturedRequest) -> String {
+    public static func make(from request: CapturedRequest) -> String {
         var parts = ["curl -X \(shellEscape(request.method))"]
         parts.append(shellEscape(request.url))
 
