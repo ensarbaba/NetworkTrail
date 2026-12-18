@@ -1,5 +1,4 @@
 import Foundation
-import NetworkTrailWire
 
 /// The health limits in `UserDefaults`, so that they stay after NetworkTrail starts again.
 extension HealthLimits {

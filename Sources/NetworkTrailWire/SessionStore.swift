@@ -1,27 +1,26 @@
 import Foundation
-import NetworkTrailWire
 import Observation
 
 /// What the request table shows: every request, or the requests of one app.
-enum RequestScope: Hashable {
+public enum RequestScope: Hashable {
     case all
     case app(CapturedClient.ID)
 }
 
 /// The health filter above the request table (`SessionInsights`).
-enum HealthFilter: CaseIterable, Identifiable {
+public enum HealthFilter: CaseIterable, Identifiable {
     case all
     case failed
     case slow
     case duplicates
 
-    var id: Self { self }
+    public var id: Self { self }
 }
 
 /// Why the listener cannot accept connections, and when the failure came. Each failed Retry gives a new date.
-struct ListenerFailure {
-    let reason: String
-    let date: Date
+public struct ListenerFailure {
+    public let reason: String
+    public let date: Date
 }
 
 /// `SessionStore` holds live Mac UI state: connected apps, HTTP rows, selection, the search text, and the health filter.
@@ -30,35 +29,35 @@ struct ListenerFailure {
 /// SwiftUI views update when a property that they read changes.
 @Observable
 @MainActor
-final class SessionStore {
+public final class SessionStore {
     /// Apps that have said hello, latest launch first.
-    var clients: [CapturedClient] = []
+    public var clients: [CapturedClient] = []
     /// HTTP rows from every client; the list view usually shows `filteredRequests`.
     /// Each change builds the derived lists again, so change it once for many rows.
-    var requests: [CapturedRequest] = [] {
+    public var requests: [CapturedRequest] = [] {
         didSet { rebuildLists() }
     }
     /// The sidebar selection.
-    var scope: RequestScope = .all {
+    public var scope: RequestScope = .all {
         didSet { rebuildLists() }
     }
-    var selectedRequestID: UUID?
+    public var selectedRequestID: UUID?
     /// Search text from the toolbar: matches URL, method, or status code (case-insensitive URL/method).
-    var filterText = "" {
+    public var filterText = "" {
         didSet { rebuildLists() }
     }
     /// The active health filter. Not saved: each start shows all requests.
-    var healthFilter = HealthFilter.all {
+    public var healthFilter = HealthFilter.all {
         didSet { rebuildLists() }
     }
     /// True while the table is paused: request updates wait in `pausedUpdates` until Resume.
     /// Not saved: each start is live.
-    private(set) var isPaused = false
+    public private(set) var isPaused = false
     /// Request updates that arrived while paused, in arrival order. A newer update of a request
     /// replaces the older one in its place.
     private var pausedUpdates: [CapturedRequest] = []
     /// The limits of the Slow and Duplicate rules. Saved on each change.
-    var healthLimits = HealthLimits.saved {
+    public var healthLimits = HealthLimits.saved {
         didSet {
             healthLimits.save()
             rebuildLists()
@@ -67,21 +66,21 @@ final class SessionStore {
     /// The hosts that the user unchecked in the Hosts popover (`CapturedRequest.hostKey`), one set for all apps.
     /// Their requests are still captured, but no view shows or counts them. Saved on each change.
     /// A new host is not in the set, so it shows: nothing is hidden until the user hides it.
-    var hiddenHosts = HiddenHostsStorage.load() {
+    public var hiddenHosts = HiddenHostsStorage.load() {
         didSet {
             HiddenHostsStorage.save(hiddenHosts)
             rebuildLists()
         }
     }
     /// True while the views show the real secret values. Not saved: each start masks them.
-    var showsSecrets = false
+    public var showsSecrets = false
     /// Why the listener cannot accept connections, and when. Nil while it works.
-    var listenerFailure: ListenerFailure?
+    public var listenerFailure: ListenerFailure?
     /// True while the Setup Snippet sheet shows. The button in the bottom bar and the File menu set it.
-    var isShowingSetupSnippet = false
+    public var isShowingSetupSnippet = false
     /// True while the request inspector shows. The toolbar button and the View menu toggle it;
     /// a double-click or Return on a table row opens it.
-    var isInspectorShown = false
+    public var isInspectorShown = false
 
     private var server: PulseListenerServer?
 
@@ -90,8 +89,10 @@ final class SessionStore {
     static let maxRequests = 10_000
     static let maxBodyBytes = 500 * 1024 * 1024
 
+    public init() {}
+
     /// Start the listener. Second call does nothing while one is already running.
-    func startListening() {
+    public func startListening() {
         guard server == nil else { return }
         let server = PulseListenerServer { [weak self] event in
             Task { @MainActor in
@@ -103,12 +104,12 @@ final class SessionStore {
     }
 
     /// Replace the failed listener with a new one, for example after the app that held the port quit.
-    func retryListening() {
+    public func retryListening() {
         server?.restart()
     }
 
     /// Apply one `SessionEvent` from the listener: ready/fail, device join/leave, or insert/replace a request.
-    private func handle(_ event: SessionEvent) {
+    func handle(_ event: SessionEvent) {
         switch event {
         case .listenerReady:
             listenerFailure = nil
@@ -175,7 +176,7 @@ final class SessionStore {
     }
 
     /// Pause: the table, its counts, and running rows stop changing. Resume: the waiting updates apply in order.
-    func togglePause() {
+    public func togglePause() {
         if isPaused {
             apply(pausedUpdates)
             pausedUpdates.removeAll()
@@ -185,14 +186,14 @@ final class SessionStore {
 
     /// Number of new requests in `scope` that wait for Resume. Updates of rows in the table
     /// and requests to hidden hosts do not count.
-    var waitingRequestCount: Int {
+    public var waitingRequestCount: Int {
         let shownIDs = Set(requests.map(\.id))
         return pausedUpdates.filter { !shownIDs.contains($0.id) && isInScope($0) && isShown($0) }.count
     }
 
     /// Remove a disconnected app and its requests. If the sidebar showed that app, it shows all requests.
     /// Not for a connected app: its next requests would have no row in the sidebar.
-    func removeApp(_ id: CapturedClient.ID) {
+    public func removeApp(_ id: CapturedClient.ID) {
         if selectedRequest?.clientID == id {
             selectedRequestID = nil
         }
@@ -205,25 +206,25 @@ final class SessionStore {
     }
 
     /// The app with this ID, if it is in the session.
-    func client(id: CapturedClient.ID) -> CapturedClient? {
+    public func client(id: CapturedClient.ID) -> CapturedClient? {
         clients.first { $0.id == id }
     }
 
     /// Apps in sidebar order: connected apps first, then disconnected apps. Each group keeps latest launch first.
-    var sortedClients: [CapturedClient] {
+    public var sortedClients: [CapturedClient] {
         clients.filter(\.isConnected) + clients.filter { !$0.isConnected }
     }
 
     /// Show every request of the selected app: clear the search text and the health filter, and show all hosts.
     /// The app stays selected.
-    func clearFilters() {
+    public func clearFilters() {
         filterText = ""
         healthFilter = .all
         hiddenHosts = []
     }
 
     /// Remove the requests in `scope`, and the updates of `scope` that wait for Resume. The app rows stay.
-    func clearRequests() {
+    public func clearRequests() {
         requests.removeAll(where: isInScope)
         pausedUpdates.removeAll(where: isInScope)
         if selectedRequest == nil {
@@ -232,7 +233,7 @@ final class SessionStore {
     }
 
     /// True when Clear has something to remove: rows in `scope`, or new requests that wait for Resume.
-    var canClear: Bool {
+    public var canClear: Bool {
         !scopedRequests.isEmpty || waitingRequestCount > 0
     }
 
@@ -241,15 +242,15 @@ final class SessionStore {
     // With 10,000 rows, building them on each read took about 150 ms for each new request.
 
     /// Rows in `scope`, also the requests to hidden hosts. Clear removes all of them.
-    private(set) var scopedRequests: [CapturedRequest] = []
+    public private(set) var scopedRequests: [CapturedRequest] = []
     /// Rows in `scope` without the requests to hidden hosts, before the health filter and `filterText`.
-    private(set) var visibleRequests: [CapturedRequest] = []
+    public private(set) var visibleRequests: [CapturedRequest] = []
     /// Failed, slow, and duplicate requests in `visibleRequests`, before `filterText`.
-    private(set) var insights = SessionInsights(requests: [], limits: .defaults)
+    public private(set) var insights = SessionInsights(requests: [], limits: .defaults)
     /// `visibleRequests` narrowed by `healthFilter` and `filterText`.
-    private(set) var filteredRequests: [CapturedRequest] = []
+    public private(set) var filteredRequests: [CapturedRequest] = []
     /// Number of requests of each app, without the requests to hidden hosts.
-    private(set) var requestCounts: [CapturedClient.ID: Int] = [:]
+    public private(set) var requestCounts: [CapturedClient.ID: Int] = [:]
 
     private func rebuildLists() {
         // The host filter parses each URL, so it runs once, before the cheap scope filter.
@@ -295,22 +296,22 @@ final class SessionStore {
 
     /// `request` as the inspector shows and copies it: secret values masked unless `showsSecrets` is true.
     /// The health rules, the duplicates, and the search use the real request.
-    func displayed(_ request: CapturedRequest) -> CapturedRequest {
+    public func displayed(_ request: CapturedRequest) -> CapturedRequest {
         showsSecrets ? request : request.redacted()
     }
 
     /// Like `displayed(_:)`, but only the URL is masked: for table rows, which show no headers or bodies.
-    func displayedRow(_ request: CapturedRequest) -> CapturedRequest {
+    public func displayedRow(_ request: CapturedRequest) -> CapturedRequest {
         showsSecrets ? request : request.redactingURL()
     }
 
     /// The text of Copy Request and Response: `request` and its response as HTTP message text, with its app.
-    func requestAndResponseText(of request: CapturedRequest) -> String {
+    public func requestAndResponseText(of request: CapturedRequest) -> String {
         RequestResponseTextBuilder.make(from: request, client: client(id: request.clientID))
     }
 
     /// The request that the inspector shows, if any. Nil while its host is hidden.
-    var selectedRequest: CapturedRequest? {
+    public var selectedRequest: CapturedRequest? {
         guard let selectedRequestID else { return nil }
         return requests.first { $0.id == selectedRequestID && isShown($0) }
     }

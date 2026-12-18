@@ -1,4 +1,5 @@
 import AppKit
+import NetworkTrailWire
 
 /// Owns the `SessionStore` and starts the listener at launch, so that NetworkTrail receives traffic
 /// also when no window opens (a start at login).

@@ -1,4 +1,5 @@
 import SwiftUI
+import NetworkTrailWire
 
 /// The main area of the window: the red listener failure bar with Retry, the yellow Paused bar with Resume,
 /// the health filter bar (when the scope has requests), the first-run screen (until an app connects),

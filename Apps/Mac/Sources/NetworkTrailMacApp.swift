@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import NetworkTrailWire
 
 /// Mac app entry: one window, one `SessionStore`, `SessionScreen` as the root view.
 /// Also the Settings window and the optional menu bar item.
