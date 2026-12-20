@@ -15,7 +15,8 @@ struct HelloContractTests {
                 systemName: "iOS", systemVersion: "27.0"
             ),
             appInfo: .init(bundleIdentifier: "com.example.Demo", name: "Demo", version: "1.0", build: "1"),
-            launchedAt: Date(timeIntervalSince1970: 1_000)
+            launchedAt: Date(timeIntervalSince1970: 1_000),
+            processID: 4242
         )
         let created = LoggerStore.Event.networkTaskCreated(.init(
             taskId: UUID(), taskType: .dataTask, createdAt: Date(),

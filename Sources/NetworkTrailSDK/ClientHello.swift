@@ -26,6 +26,9 @@ struct ClientHello: Encodable {
     /// Not in the Pulse hello. The same in every hello of this process, so the Mac app can tell a relaunch
     /// from a new connection of the same launch.
     let launchedAt: Date
+    /// Not in the Pulse hello. The Mac checks that it can see this process on its own Simulators or connected
+    /// iPhones before it answers: Bonjour shows the NetworkTrail of every Mac on the network.
+    let processID: Int32
 
     var packet: Data? {
         guard let body = try? JSONEncoder().encode(self) else { return nil }
@@ -51,16 +54,17 @@ struct ClientHello: Encodable {
     /// so this is the launch time.
     static let launchedAt = Date()
 
-    /// Device facts come from the `SIMULATOR_*` environment variables that every Simulator process has.
+    /// Device facts come from the `SIMULATOR_*` environment variables in the Simulator, and from `hw.machine` on an iPhone.
     static func current() -> ClientHello {
         let environment = ProcessInfo.processInfo.environment
         let version = ProcessInfo.processInfo.operatingSystemVersion
-        let model = environment["SIMULATOR_MODEL_IDENTIFIER"] ?? "Simulator"
+        let model = environment["SIMULATOR_MODEL_IDENTIFIER"] ?? hardwareModel
         let info = Bundle.main.infoDictionary
         return ClientHello(
             deviceId: appID,
             deviceInfo: DeviceInfo(
-                name: environment["SIMULATOR_DEVICE_NAME"] ?? "iOS Simulator",
+                // On an iPhone, the Mac shows the name of the connected device instead.
+                name: environment["SIMULATOR_DEVICE_NAME"] ?? "iPhone",
                 model: model,
                 localizedModel: model,
                 systemName: "iOS",
@@ -72,8 +76,18 @@ struct ClientHello: Encodable {
                 version: info?["CFBundleShortVersionString"] as? String,
                 build: info?["CFBundleVersion"] as? String
             ),
-            launchedAt: launchedAt
+            launchedAt: launchedAt,
+            processID: getpid()
         )
+    }
+
+    /// For example `iPhone15,4`. Only for iPhones: in the Simulator, `hw.machine` is the Mac.
+    private static var hardwareModel: String {
+        var size = 0
+        sysctlbyname("hw.machine", nil, &size, nil, 0)
+        var machine = [CChar](repeating: 0, count: size)
+        sysctlbyname("hw.machine", &machine, &size, nil, 0)
+        return String(cString: machine)
     }
 }
 #endif
