@@ -59,6 +59,7 @@ struct NetworkTrailMacApp: App {
 
         Settings {
             SettingsView()
+                .environment(store)
         }
 
         MenuBarExtra(isInserted: menuBarItemInserted) {

@@ -65,21 +65,24 @@ The requests show in NetworkTrail. Each row in DemoApp shows the last result of 
 
 ## How it works
 
-The snippet loads `NetworkTrailDebug.framework` into your app. The framework uses [Pulse](https://github.com/kean/Pulse) to record the `URLSession` traffic. Then it finds the Mac app through Bonjour (`_networktrail._tcp`) and sends the records to it.
+The snippet loads `NetworkTrailDebug.framework` into your app. The framework uses [Pulse](https://github.com/kean/Pulse) to record the `URLSession` traffic. Then it sends the records to the Mac app on `127.0.0.1:43000`.
 
 Pulse also saves the traffic on disk, in the data container of your app: `Library/Logs/com.github.kean.logger`. By default, Pulse keeps up to 256 MB there and removes data after 14 days. NetworkTrail does not read this copy.
 
-Bonjour shows the NetworkTrail of every Mac on your network. The app says hello to each of them, but only your Mac answers: it checks that the app runs in one of its Simulators, or on an iPhone that is connected to it (`xcrun devicectl`). The app sends no request before that answer, so a colleague's NetworkTrail gets no traffic.
+An app in the iOS Simulator runs on your Mac. For that app, the address `127.0.0.1` is the Mac. Other computers cannot connect to this address.
+
+An app on an iPhone finds the Mac app through Bonjour (`_networktrail._tcp`). Bonjour shows each NetworkTrail on your network that receives requests from iPhones. The app says hello to each of them, but only your Mac answers: it checks that the app runs on an iPhone that is connected to it (`xcrun devicectl`). The app sends no request before that answer, so a colleague's NetworkTrail gets no traffic.
 
 ## iPhone (physical device)
 
-The snippet operates only in the Simulator. For an iPhone, add the Swift package to your app:
+The snippet operates only in the Simulator. For an iPhone, turn on the setting and add the Swift package to your app:
 
-1. Add this repository as a Swift package, and add its product `NetworkTrailSDK` to your app target.
-2. Import `NetworkTrailSDK`, and call `NetworkTrail.start()` in the launch code of your app. Put both inside `#if DEBUG`.
-3. In the `Info.plist` of your app, add `_networktrail._tcp` to `NSBonjourServices`, and add a text for `NSLocalNetworkUsageDescription`.
-4. Connect the iPhone to your Mac, unlock it, and run a Debug build of your app from Xcode.
-5. When iOS asks for access to the local network, allow it.
+1. In NetworkTrail, open **NetworkTrail > Settings…** and turn on **Receive requests from iPhones**. When macOS asks for access to the local network, allow it.
+2. Add this repository as a Swift package, and add its product `NetworkTrailSDK` to your app target.
+3. Import `NetworkTrailSDK`, and call `NetworkTrail.start()` in the launch code of your app. Put both inside `#if DEBUG`.
+4. In the `Info.plist` of your app, add `_networktrail._tcp` to `NSBonjourServices`, and add a text for `NSLocalNetworkUsageDescription`.
+5. Connect the iPhone to your Mac, unlock it, and run a Debug build of your app from Xcode.
+6. When iOS asks for access to the local network, allow it.
 
 ## Limits
 
@@ -87,6 +90,7 @@ The snippet operates only in the Simulator. For an iPhone, add the Swift package
 - NetworkTrail shows only `URLSession` traffic.
 - `NetworkTrail.app` must be in `/Applications`.
 - Only one copy of NetworkTrail can receive traffic at a time. The other copies show an error.
+- NetworkTrail uses port 43000. If another program uses this port, NetworkTrail shows an error. Quit that program, and then click **Retry**.
 - NetworkTrail keeps the newest 10,000 requests and up to 500 MB of bodies. It removes older requests from the table.
 - If your app also contains Pulse, your app can stop with an error.
 

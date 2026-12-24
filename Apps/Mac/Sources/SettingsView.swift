@@ -1,8 +1,10 @@
+import NetworkTrailWire
 import ServiceManagement
 import SwiftUI
 
 /// The Settings window (NetworkTrail > Settings…, ⌘,).
 struct SettingsView: View {
+    @Environment(SessionStore.self) private var store
     @AppStorage(MenuBarItemSetting.key) private var showsMenuBarItem = false
     /// Read from macOS each time, not saved: the user can remove the login item in System Settings.
     @State private var loginItemStatus = LoginItem.status
@@ -40,6 +42,14 @@ struct SettingsView: View {
                 }
             }
             .padding(.leading, 20)
+            VStack(alignment: .leading, spacing: 4) {
+                Toggle("Receive requests from iPhones", isOn: Bindable(store).receivesFromIPhones)
+                Text("macOS asks for access to your local network. If you did not allow it, turn on NetworkTrail in System Settings > Privacy & Security > Local Network.")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.leading, 20)
+            }
         }
         .padding(20)
         .frame(width: 420, alignment: .leading)
