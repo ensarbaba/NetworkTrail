@@ -121,6 +121,23 @@ struct SessionStoreTests {
         #expect(store.scope == .all)
     }
 
+    @Test func displayAndCopiesMaskSecretsUntilShowSecrets() async {
+        let store = makeStore()
+        var row = request(app: appA, url: "https://a.com/1", status: 200, responseBody: Data(#"{"token":"SECRET-3"}"#.utf8))
+        row.requestHeaders = ["X-Api-Key": "SECRET-1"]
+        row.requestBody = Data(#"{"password":"SECRET-2"}"#.utf8)
+
+        #expect(await store.displayed(row) == row.redacted())
+        #expect(await !store.curlCommand(for: row).contains("SECRET"))
+        #expect(await !store.requestAndResponseText(of: row).contains("SECRET"))
+
+        store.showsSecrets = true
+
+        #expect(await store.displayed(row) == row)
+        #expect(await store.curlCommand(for: row).contains("SECRET-2"))
+        #expect(await store.requestAndResponseText(of: row).contains("SECRET-3"))
+    }
+
     /// A store without the hidden hosts and the health limits that an earlier test saved.
     private func makeStore() -> SessionStore {
         let store = SessionStore()

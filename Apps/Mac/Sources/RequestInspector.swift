@@ -14,48 +14,64 @@ struct RequestInspector: View {
     /// True while the Headers sections are open. Folded at each start: users look at the body first.
     /// It stays open or folded while the user selects other requests.
     @State private var showsHeaders = false
+    /// The selected request with masked secrets, made once for each request and each change of Show Secrets.
+    /// Until the new one is ready, it is the previous one.
+    @State private var shown: CapturedRequest?
 
     var body: some View {
-        // The header, the tabs, and the copy buttons use the request with masked secrets.
-        if let request = store.selectedRequest.map({ store.displayed($0) }) {
-            let insights = store.insights
-            VStack(alignment: .leading, spacing: 0) {
-                InspectorHeader(
-                    request: request,
-                    appName: store.client(id: request.clientID)?.appName,
-                    slowRule: insights.slow.contains(request.id) ? HealthFilter.slow.rule(limits: store.healthLimits) : nil,
-                    repeatsCallAt: insights.duplicates[request.id]
+        ZStack {
+            if store.selectedRequest == nil {
+                ContentUnavailableView(
+                    "No request selected",
+                    systemImage: "doc.text.magnifyingglass",
+                    description: Text("Choose a row in the request list to inspect headers and bodies.")
                 )
-                Divider()
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 16) {
-                        if let error = request.error, request.statusCode == nil {
-                            ErrorBanner(error: error)
+            } else if let request = shown {
+                let insights = store.insights
+                VStack(alignment: .leading, spacing: 0) {
+                    InspectorHeader(
+                        request: request,
+                        appName: store.client(id: request.clientID)?.appName,
+                        slowRule: insights.slow.contains(request.id) ? HealthFilter.slow.rule(limits: store.healthLimits) : nil,
+                        repeatsCallAt: insights.duplicates[request.id]
+                    )
+                    Divider()
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 16) {
+                            if let error = request.error, request.statusCode == nil {
+                                ErrorBanner(error: error)
+                            }
+                            Picker("Tab", selection: $tab) {
+                                Text("Request").tag(InspectorTab.request)
+                                Text("Response").tag(InspectorTab.response)
+                            }
+                            .pickerStyle(.segmented)
+                            .labelsHidden()
+                            .fixedSize()
+                            switch tab {
+                            case .request:
+                                requestTab(for: request)
+                            case .response:
+                                responseTab(for: request)
+                            }
                         }
-                        Picker("Tab", selection: $tab) {
-                            Text("Request").tag(InspectorTab.request)
-                            Text("Response").tag(InspectorTab.response)
-                        }
-                        .pickerStyle(.segmented)
-                        .labelsHidden()
-                        .fixedSize()
-                        switch tab {
-                        case .request:
-                            requestTab(for: request)
-                        case .response:
-                            responseTab(for: request)
-                        }
+                        .padding()
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     }
-                    .padding()
-                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
+            } else {
+                Color.clear
             }
-        } else {
-            ContentUnavailableView(
-                "No request selected",
-                systemImage: "doc.text.magnifyingglass",
-                description: Text("Choose a row in the request list to inspect headers and bodies.")
-            )
+        }
+        .task(id: ShownInput(request: store.selectedRequest, showsSecrets: store.showsSecrets)) {
+            guard let request = store.selectedRequest else {
+                shown = nil
+                return
+            }
+            let displayed = await store.displayed(request)
+            // A newer selection may have started its own masking.
+            guard !Task.isCancelled else { return }
+            shown = displayed
         }
     }
 
@@ -105,6 +121,12 @@ struct RequestInspector: View {
             .sorted { $0.key.localizedCaseInsensitiveCompare($1.key) == .orderedAscending }
             .map { ($0.key, $0.value) }
     }
+}
+
+/// What `RequestInspector.shown` depends on.
+private struct ShownInput: Equatable {
+    let request: CapturedRequest?
+    let showsSecrets: Bool
 }
 
 /// The inspector tabs. The raw value is saved in `UserDefaults`.
@@ -182,11 +204,11 @@ private struct InspectorHeader: View {
     @ViewBuilder
     private var copyURLAndCurlButtons: some View {
         Button("Copy URL") { Pasteboard.copy(request.url) }
-        Button("Copy as cURL") { Pasteboard.copy(CurlBuilder.make(from: request)) }
+        Button("Copy as cURL") { Task { Pasteboard.copy(await store.curlCommand(for: request)) } }
     }
 
     private var copyRequestAndResponseButton: some View {
-        Button("Copy Request and Response") { Pasteboard.copy(store.requestAndResponseText(of: request)) }
+        Button("Copy Request and Response") { Task { Pasteboard.copy(await store.requestAndResponseText(of: request)) } }
     }
 
     /// Shows the real secret values in all requests, or masks them again (`SessionStore.showsSecrets`).

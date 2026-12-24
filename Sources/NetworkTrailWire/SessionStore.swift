@@ -304,8 +304,10 @@ public final class SessionStore {
 
     /// `request` as the inspector shows and copies it: secret values masked unless `showsSecrets` is true.
     /// The health rules, the duplicates, and the search use the real request.
-    public func displayed(_ request: CapturedRequest) -> CapturedRequest {
-        showsSecrets ? request : request.redacted()
+    /// The masking reads the full bodies, so it runs off the main thread.
+    public func displayed(_ request: CapturedRequest) async -> CapturedRequest {
+        guard !showsSecrets else { return request }
+        return await Task.detached(priority: .userInitiated) { request.redacted() }.value
     }
 
     /// Like `displayed(_:)`, but only the URL is masked: for table rows, which show no headers or bodies.
@@ -313,9 +315,20 @@ public final class SessionStore {
         showsSecrets ? request : request.redactingURL()
     }
 
-    /// The text of Copy Request and Response: `request` and its response as HTTP message text, with its app.
-    public func requestAndResponseText(of request: CapturedRequest) -> String {
-        RequestResponseTextBuilder.make(from: request, client: client(id: request.clientID))
+    /// The text of Copy as cURL, with masked secrets as in `displayed(_:)`.
+    public func curlCommand(for request: CapturedRequest) async -> String {
+        let displayedRequest = await displayed(request)
+        return await Task.detached(priority: .userInitiated) { CurlBuilder.make(from: displayedRequest) }.value
+    }
+
+    /// The text of Copy Request and Response: `request` and its response as HTTP message text, with its app
+    /// and with masked secrets as in `displayed(_:)`.
+    public func requestAndResponseText(of request: CapturedRequest) async -> String {
+        let app = client(id: request.clientID)
+        let displayedRequest = await displayed(request)
+        return await Task.detached(priority: .userInitiated) {
+            RequestResponseTextBuilder.make(from: displayedRequest, client: app)
+        }.value
     }
 
     /// The request that the inspector shows, if any. Nil while its host is hidden.
