@@ -25,7 +25,7 @@ public struct ListenerFailure {
 
 /// `SessionStore` holds live Mac UI state: connected apps, HTTP rows, selection, the search text, and the health filter.
 ///
-/// Owns a `PulseListenerServer` and applies each `SessionEvent`. Only `healthLimits` is saved (in `UserDefaults`).
+/// Owns a `PulseListenerServer` and applies each `SessionEvent`. The settings are saved in `UserDefaults`.
 /// SwiftUI views update when a property that they read changes.
 @Observable
 @MainActor
@@ -72,6 +72,13 @@ public final class SessionStore {
             rebuildLists()
         }
     }
+    /// True while iPhones can find this Mac through Bonjour. Saved on each change.
+    public var receivesFromIPhones = UserDefaults.standard.bool(forKey: "listener.receivesFromIPhones") {
+        didSet {
+            UserDefaults.standard.set(receivesFromIPhones, forKey: "listener.receivesFromIPhones")
+            server?.setReceivesFromIPhones(receivesFromIPhones)
+        }
+    }
     /// True while the views show the real secret values. Not saved: each start masks them.
     public var showsSecrets = false
     /// Why the listener cannot accept connections, and when. Nil while it works.
@@ -100,6 +107,7 @@ public final class SessionStore {
             }
         }
         self.server = server
+        server.setReceivesFromIPhones(receivesFromIPhones)
         server.start()
     }
 

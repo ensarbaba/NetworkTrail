@@ -2,16 +2,17 @@
 import Combine
 import Foundation
 import Network
+import NetworkTrailProtocol
 import Pulse
 
 /// Sends captured `URLSession` events to the NetworkTrail Mac app.
 ///
-/// Bonjour finds every NetworkTrail on the network. The sender says hello to each and keeps the first Mac that
-/// answers. Only the Mac that runs this app's Simulator or is connected to this iPhone answers
-/// (`ClientVerifier` on the Mac).
+/// A Simulator app connects to `127.0.0.1`, which is the Mac. An iPhone app says hello to every NetworkTrail
+/// that Bonjour finds on the network, and keeps the first Mac that answers. Only the Mac that runs this app's
+/// Simulator or is connected to this iPhone answers (`ClientVerifier` on the Mac).
 /// Packets use the Pulse `RemoteLogger` format, so the Mac reads them the same way.
 /// `NetworkTrail` owns the task that calls `run()`, and cancels that task to stop.
-actor BonjourSender {
+actor MacSender {
     /// Bytes of packets kept while the Mac app is not connected. The oldest packets go first.
     private static let maxPendingBytes = 20 * 1024 * 1024
     /// Events that wait while the sender encodes the previous event. The oldest events go first.
@@ -19,7 +20,7 @@ actor BonjourSender {
     /// Wait before the next connection attempt. The Mac app can start after the iOS app.
     private static let retryDelay: Duration = .seconds(2)
     /// Queue for the `NWConnection` callbacks. The callbacks only feed async streams.
-    private static let networkQueue = DispatchQueue(label: "NetworkTrail.BonjourSender")
+    private static let networkQueue = DispatchQueue(label: "NetworkTrail.MacSender")
 
     /// Set only while the connection is ready.
     private var connection: NWConnection?
@@ -49,7 +50,7 @@ actor BonjourSender {
     /// connection closes. Then repeat.
     private func keepConnected() async {
         while !Task.isCancelled {
-            for endpoint in await NWBrowser.networkTrailServices(queue: Self.networkQueue) {
+            for endpoint in await Self.macEndpoints() {
                 guard !Task.isCancelled,
                       let candidate = await NWConnection.open(to: endpoint, queue: Self.networkQueue) else { continue }
                 candidate.send(content: ClientHello.current().packet, completion: .contentProcessed { _ in })
@@ -70,6 +71,15 @@ actor BonjourSender {
             }
             try? await Task.sleep(for: Self.retryDelay)
         }
+    }
+
+    /// The Macs to say hello to: this Mac for a Simulator app, each Mac that Bonjour finds for an iPhone app.
+    private static func macEndpoints() async -> [NWEndpoint] {
+        #if targetEnvironment(simulator)
+        [.hostPort(host: .init(NetworkTrailService.host), port: .init(rawValue: NetworkTrailService.port)!)]
+        #else
+        await NWBrowser.networkTrailServices(queue: networkQueue)
+        #endif
     }
 
     private func send(_ packet: Data) {

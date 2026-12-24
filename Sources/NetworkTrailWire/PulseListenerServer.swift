@@ -3,11 +3,11 @@ import Network
 import NetworkTrailProtocol
 import Pulse
 
-/// Mac-side listener for iOS apps: accept TCP connections on the Bonjour service `NetworkTrailService.type`,
-/// decode Pulse packets, notify the UI.
+/// Mac-side listener for iOS apps: accept TCP connections, decode Pulse packets, notify the UI.
 ///
-/// Simulator apps and iPhones on the same network find it through Bonjour. `ClientVerifier` lets only apps that
-/// this Mac can see send requests.
+/// Simulator apps connect to `127.0.0.1`, where only programs on this Mac can connect. iPhones find a second
+/// listener through Bonjour; it is off until the user turns it on. `ClientVerifier` lets only apps that this Mac
+/// can see send requests.
 /// The packets use the Pulse `RemoteLogger` format. Inbound bytes go through `PulsePacketCodec.decode`;
 /// hello/ping/resume replies go through `PulsePacketCodec.encode`.
 @MainActor
@@ -15,11 +15,14 @@ public final class PulseListenerServer {
     /// Version string we put in our hello reply so the phone knows we speak protocol 4.
     nonisolated static let protocolVersionString = "4.0.0"
 
+    /// For Simulator apps, on `127.0.0.1`.
     private var listener: NWListener?
+    /// For iPhones, on a free port that Bonjour publishes. Nil while `receivesFromIPhones` is false.
+    private var iPhoneListener: NWListener?
+    private var receivesFromIPhones = false
     private var connections: [ObjectIdentifier: ClientConnection] = [:]
     private let onEvent: (@Sendable (SessionEvent) -> Void)?
-    /// Held while this copy runs. A second copy cannot take it, so it does not publish a second service:
-    /// the apps would split between two copies.
+    /// Held while this copy runs. A second copy cannot take it, so the apps do not split between two copies.
     private var instanceLock: Int32 = -1
     private static let lockPath = (NSTemporaryDirectory() as NSString).appendingPathComponent("NetworkTrail.lock")
 
@@ -29,18 +32,42 @@ public final class PulseListenerServer {
         self.onEvent = onEvent
     }
 
-    /// Publish the Bonjour service and start accepting connections. Safe to call twice: the second call is ignored
-    /// while a listener already exists, also a failed one. `restart()` replaces a failed listener.
+    /// Start accepting connections. Safe to call twice: the second call is ignored while a listener already
+    /// exists, also a failed one. `restart()` replaces a failed listener.
     public func start() {
         guard listener == nil else { return }
         guard takeInstanceLock() else {
             onEvent?(.listenerFailed("another copy of NetworkTrail is running"))
             return
         }
+        listener = makeListener(Self.simulatorParameters())
+        updateIPhoneListener()
+    }
+
+    /// Publish the Bonjour service for iPhones, or stop it. macOS asks for access to the local network at the
+    /// first publish, so it is off until the user turns it on.
+    public func setReceivesFromIPhones(_ isOn: Bool) {
+        receivesFromIPhones = isOn
+        updateIPhoneListener()
+    }
+
+    private func updateIPhoneListener() {
+        if !receivesFromIPhones {
+            Self.discard(iPhoneListener)
+            iPhoneListener = nil
+        } else if iPhoneListener == nil, instanceLock >= 0 {
+            iPhoneListener = makeListener(Self.makeParameters(), service: .init(type: NetworkTrailService.type))
+        }
+    }
+
+    private func makeListener(_ parameters: NWParameters, service: NWListener.Service? = nil) -> NWListener? {
         do {
-            let listener = try NWListener(using: Self.makeParameters())
-            listener.service = NWListener.Service(type: NetworkTrailService.type)
+            let listener = try NWListener(using: parameters)
+            listener.service = service
+            let isForIPhones = service != nil
             listener.stateUpdateHandler = { [weak self] state in
+                // A ready iPhone listener must not clear the failure of the Simulator listener in the UI.
+                if isForIPhones, case .ready = state { return }
                 Task { @MainActor in
                     self?.handleListenerState(state)
                 }
@@ -51,23 +78,28 @@ public final class PulseListenerServer {
                 }
             }
             listener.start(queue: .main)
-            self.listener = listener
+            return listener
         } catch {
             onEvent?(.listenerFailed(error.localizedDescription))
+            return nil
         }
     }
 
-    /// Discard the listener and start a new one. Use it after a failure: a failed `NWListener` stays failed,
-    /// and the other copy can be gone.
+    /// Discard the listeners and start new ones. Use it after a failure: a failed `NWListener` stays failed
+    /// when the port becomes free again, and the other copy can be gone.
     public func restart() {
-        if let listener {
-            // Without handlers, the `.cancelled` state of the old listener does not reach the UI.
-            listener.stateUpdateHandler = nil
-            listener.newConnectionHandler = nil
-            listener.cancel()
-            self.listener = nil
-        }
+        Self.discard(listener)
+        listener = nil
+        Self.discard(iPhoneListener)
+        iPhoneListener = nil
         start()
+    }
+
+    private static func discard(_ listener: NWListener?) {
+        // Without handlers, the `.cancelled` state of the old listener does not reach the UI.
+        listener?.stateUpdateHandler = nil
+        listener?.newConnectionHandler = nil
+        listener?.cancel()
     }
 
     private func takeInstanceLock() -> Bool {
@@ -80,6 +112,16 @@ public final class PulseListenerServer {
         }
         instanceLock = descriptor
         return true
+    }
+
+    /// Bound to `127.0.0.1` and the fixed port, so other computers cannot connect.
+    private static func simulatorParameters() -> NWParameters {
+        let parameters = makeParameters()
+        parameters.requiredLocalEndpoint = .hostPort(
+            host: .init(NetworkTrailService.host), port: .init(rawValue: NetworkTrailService.port)!
+        )
+        parameters.allowLocalEndpointReuse = true
+        return parameters
     }
 
     /// Plain TCP on a free port, with keepalive so a dead peer is noticed even when no data flows.
@@ -95,10 +137,19 @@ public final class PulseListenerServer {
         case .ready:
             onEvent?(.listenerReady)
         case .waiting(let error), .failed(let error):
-            onEvent?(.listenerFailed(error.localizedDescription))
+            onEvent?(.listenerFailed(Self.reason(for: error)))
         default:
             break
         }
+    }
+
+    /// Reason for the UI. A port in use is the usual failure; its `NWError.localizedDescription` is long:
+    /// "The operation couldn’t be completed. (Network.NWError error 48 - Address already in use)".
+    private static func reason(for error: NWError) -> String {
+        if case .posix(.EADDRINUSE) = error {
+            return "port \(NetworkTrailService.port) is in use by another app"
+        }
+        return error.localizedDescription
     }
 
     /// Wrap one accepted TCP connection as a `ClientConnection` and start reading packets.
@@ -305,8 +356,8 @@ final class ClientConnection {
             let processID: Int32?
         }
         guard let hello = try? JSONDecoder().decode(ClientHello.self, from: body) else { return }
-        // Bonjour shows every NetworkTrail on the network, so the app says hello to each Mac. Only the Mac that sees
-        // the process answers; the SDK sends no request before that answer. A rejected hello gets no row.
+        // An iPhone app says hello to every NetworkTrail that Bonjour finds. Only the Mac that sees the process
+        // answers; the SDK sends no request before that answer. A rejected hello gets no row.
         guard let processID = hello.processID,
               let bundleIdentifier = hello.appInfo.bundleIdentifier,
               let deviceName = verify(ClientClaim(
