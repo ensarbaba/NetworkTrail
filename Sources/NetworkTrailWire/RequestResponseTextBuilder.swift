@@ -83,16 +83,9 @@ public enum RequestResponseTextBuilder {
 
     /// The text cut at `bodyLimit` bytes, with a comment line after it when it is cut.
     private static func cut(_ text: String) -> String {
-        guard text.utf8.count > bodyLimit else { return text }
-        // Keep whole characters, so that a multi-byte character is not split.
-        var byteCount = 0
-        var end = text.startIndex
-        for character in text {
-            guard byteCount + character.utf8.count <= bodyLimit else { break }
-            byteCount += character.utf8.count
-            end = text.index(after: end)
-        }
-        return String(text[..<end]) + "\n# Only the first \(byteCount) of \(text.utf8.count) bytes of this body are shown."
+        let start = text.prefix(utf8Limit: bodyLimit)
+        guard start.utf8.count < text.utf8.count else { return text }
+        return start + "\n# Only the first \(start.utf8.count) of \(text.utf8.count) bytes of this body are shown."
     }
 
     /// A fenced code block without a language: Slack shows a language word as text. The fence is longer

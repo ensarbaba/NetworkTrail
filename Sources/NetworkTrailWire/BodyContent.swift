@@ -35,6 +35,18 @@ public enum BodyContent: Equatable, Sendable {
             self = .text(text)
         }
     }
+
+    /// The same content with each text cut after at most `limit` UTF-8 bytes, between characters.
+    public func prefix(utf8Limit limit: Int) -> BodyContent {
+        switch self {
+        case .json(let json, let raw):
+            .json(json.prefix(utf8Limit: limit), raw: raw.prefix(utf8Limit: limit))
+        case .text(let text):
+            .text(text.prefix(utf8Limit: limit))
+        case .empty, .image, .binary:
+            self
+        }
+    }
 }
 
 /// A JSON object or array as indented text, with the ranges of keys and values for syntax colors.
@@ -131,6 +143,19 @@ public struct PrettyJSON: Equatable, Sendable {
         tokens = output.tokens
     }
 
+    private init(text: String, tokens: [Token]) {
+        self.text = text
+        self.tokens = tokens
+    }
+
+    /// The start of the text, with the tokens that are complete in it.
+    func prefix(utf8Limit limit: Int) -> PrettyJSON {
+        guard text.utf8.count > limit else { return self }
+        let start = text.prefix(utf8Limit: limit)
+        let end = start.utf16.count
+        return PrettyJSON(text: start, tokens: Array(tokens.prefix(while: { $0.range.upperBound <= end })))
+    }
+
     private static func isWhiteSpace(_ byte: UInt8) -> Bool {
         byte == .space || byte == UInt8(ascii: "\t") || byte == UInt8(ascii: "\n") || byte == UInt8(ascii: "\r")
     }
@@ -182,4 +207,19 @@ private extension UInt8 {
     static let closeBrace = UInt8(ascii: "}")
     static let openBracket = UInt8(ascii: "[")
     static let closeBracket = UInt8(ascii: "]")
+}
+
+extension String {
+    /// The start of the text, at most `limit` UTF-8 bytes, cut between characters.
+    func prefix(utf8Limit limit: Int) -> String {
+        guard utf8.count > limit else { return self }
+        var byteCount = 0
+        var end = startIndex
+        for character in self {
+            byteCount += character.utf8.count
+            guard byteCount <= limit else { break }
+            end = index(after: end)
+        }
+        return String(self[..<end])
+    }
 }

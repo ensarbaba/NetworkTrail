@@ -78,4 +78,22 @@ struct BodyContentTests {
         #expect(BodyContent(data: Data("a=1&b=two".utf8)) == .text("a=1&b=two"))
         #expect(BodyContent(data: Data(raw.utf8)) == .json(try #require(PrettyJSON(data: Data(raw.utf8))), raw: raw))
     }
+
+    @Test func textIsCutBetweenCharacters() {
+        // "é" is two UTF-8 bytes: a limit of 4 is in the middle of the second one.
+        #expect(BodyContent.text("aéé").prefix(utf8Limit: 4) == .text("aé"))
+        #expect(BodyContent.text("aéé").prefix(utf8Limit: 5) == .text("aéé"))
+    }
+
+    @Test func cutJSONKeepsOnlyCompleteTokens() {
+        let content = BodyContent(data: Data(#"{"a":"éé","b":12}"#.utf8))
+
+        guard case .json(let json, let raw) = content.prefix(utf8Limit: 13) else {
+            Issue.record("The cut content is not JSON.")
+            return
+        }
+        #expect(json.text == "{\n  \"a\": \"é")
+        #expect(json.tokens == [PrettyJSON.Token(kind: .key, range: 4..<7)])
+        #expect(raw == "{\"a\":\"éé\",\"")
+    }
 }

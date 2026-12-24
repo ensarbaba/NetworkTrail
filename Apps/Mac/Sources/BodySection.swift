@@ -7,12 +7,20 @@ import NetworkTrailWire
 /// "No body" without a body; only the title for a binary body.
 ///
 /// The kind comes from the bytes (`BodyContent`), not from `Content-Type`. The parsing runs off the main thread.
+/// A long text shows its first part and a Show All button, because the text layout runs on the main thread.
 struct BodySection: View {
+    /// The most text that shows at first, in UTF-8 bytes. Its layout takes about 60 ms; 1 MB takes about 1.4 s.
+    private nonisolated static let previewLimit = 64_000
+
     let data: Data?
     /// The last choice for JSON bodies. It stays for the next request and after NetworkTrail starts again.
     @AppStorage("inspector.bodyFormat") private var format = BodyFormat.pretty
     /// Nil while the body is parsed.
     @State private var content: BodyContent?
+    /// `content` with its text cut at `previewLimit`. The same as `content` for a shorter body.
+    @State private var preview: BodyContent?
+    /// True after Show All. False again for each new body.
+    @State private var showsAll = false
     /// The decoded image for an image body, made once for each body.
     @State private var image: NSImage?
 
@@ -40,7 +48,15 @@ struct BodySection: View {
                 }
             }
             .controlSize(.small)
-            switch content {
+            if isCut {
+                HStack(spacing: 6) {
+                    Text("Only the first \(byteCountText(Self.previewLimit)) show.")
+                        .foregroundStyle(.secondary)
+                    Button("Show All") { showsAll = true }
+                }
+                .controlSize(.small)
+            }
+            switch showsAll ? content : preview {
             case .empty:
                 Text("No body")
                     .foregroundStyle(.secondary)
@@ -65,15 +81,21 @@ struct BodySection: View {
         }
         .task(id: data) {
             content = nil
+            preview = nil
+            showsAll = false
             image = nil
             let data = data
-            let parsed = await Task.detached(priority: .userInitiated) { BodyContent(data: data) }.value
+            let (parsed, start) = await Task.detached(priority: .userInitiated) {
+                let content = BodyContent(data: data)
+                return (content, content.prefix(utf8Limit: Self.previewLimit))
+            }.value
             // A newer body may have started its own parsing.
             guard !Task.isCancelled else { return }
             if case .image = parsed, let data {
                 image = NSImage(data: data)
             }
             content = parsed
+            preview = start
         }
     }
 
@@ -91,20 +113,30 @@ struct BodySection: View {
         }
     }
 
-    /// Copies what shows: the text, or the image. Nil without a body, for a binary body, and while parsing.
-    private var copy: (() -> Void)? {
+    /// True while only the first part of the text shows.
+    private var isCut: Bool {
+        !showsAll && text(of: preview)?.utf8.count != text(of: content)?.utf8.count
+    }
+
+    /// The text of `content` in the chosen format. Nil for a body that does not show as text.
+    private func text(of content: BodyContent?) -> String? {
         switch content {
-        case .json(let json, let raw):
-            let text = format == .pretty ? json.text : raw
-            return { Pasteboard.copy(text) }
-        case .text(let text):
-            return { Pasteboard.copy(text) }
-        case .image(let image):
-            guard let data else { return nil }
-            return { Pasteboard.copyImage(data, type: image.format.utType) }
-        case .empty, .binary, nil:
-            return nil
+        case .json(let json, let raw): format == .pretty ? json.text : raw
+        case .text(let text): text
+        case .empty, .image, .binary, nil: nil
         }
+    }
+
+    /// Copies the full text, also while only its first part shows, or the image.
+    /// Nil without a body, for a binary body, and while parsing.
+    private var copy: (() -> Void)? {
+        if let text = text(of: content) {
+            return { Pasteboard.copy(text) }
+        }
+        if case .image(let image) = content, let data {
+            return { Pasteboard.copyImage(data, type: image.format.utType) }
+        }
+        return nil
     }
 }
 
