@@ -24,8 +24,15 @@ struct HelloContractTests {
             currentRequest: nil, label: nil, taskDescription: nil
         ))
         var events: [SessionEvent] = []
+        var claims: [ClientClaim] = []
         // The `NWConnection` never starts. `close()` stops the ping timer that the hello starts.
-        let connection = ClientConnection(connection: NWConnection(host: "127.0.0.1", port: 9, using: .tcp)) { event in
+        let connection = ClientConnection(
+            connection: NWConnection(host: "127.0.0.1", port: 9, using: .tcp),
+            verify: { claim in
+                claims.append(claim)
+                return claim.deviceName
+            }
+        ) { event in
             if case .inspector(let event) = event {
                 events.append(event)
             }
@@ -46,6 +53,11 @@ struct HelloContractTests {
         #expect(client.appName == "Demo")
         #expect(client.bundleIdentifier == "com.example.Demo")
         #expect(client.systemVersion == "27.0")
+        // The Mac checks the process that the hello names, and the address that the connection comes from.
+        #expect(claims == [ClientClaim(
+            processID: 4242, bundleIdentifier: "com.example.Demo", deviceName: "iPhone 17",
+            peer: .hostPort(host: "127.0.0.1", port: 9)
+        )])
         // `launchedAt` is not in the Pulse hello. The Mac needs it to tell a relaunch from a new connection.
         #expect(request.clientLaunchedAt == Date(timeIntervalSince1970: 1_000))
         #expect(request.url == "https://example.com/users")

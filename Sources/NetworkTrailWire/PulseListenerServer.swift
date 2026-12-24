@@ -123,6 +123,7 @@ public final class PulseListenerServer {
 /// Reads: `PulsePacketCodec.decode` until a full packet is in the buffer.
 /// Writes: `PulsePacketCodec.encode` then `NWConnection.send`.
 /// Progress packets (`storeEventNetworkTaskProgressUpdated`) are ignored.
+/// A hello gets an answer only when `verify` finds the process (`ClientVerifier`).
 ///
 /// Runs on its own serial queue, so that decompressing and decoding a large packet does not stop the UI.
 /// Only the finished events go to the main thread. All state of this class is used only on `queue`.
@@ -136,6 +137,7 @@ final class ClientConnection {
     private let connection: NWConnection
     private let queue = DispatchQueue(label: "NetworkTrail.ClientConnection")
     private let onEvent: (Event) -> Void
+    private let verify: (ClientClaim) -> String?
     private var buffer = Data()
     private var clientID: String?
     private var clientLaunchedAt: Date?
@@ -144,8 +146,13 @@ final class ClientConnection {
     private var pingTimer: DispatchSourceTimer?
     private var isClosed = false
 
-    init(connection: NWConnection, onEvent: @escaping (Event) -> Void) {
+    init(
+        connection: NWConnection,
+        verify: @escaping (ClientClaim) -> String? = ClientVerifier.verify,
+        onEvent: @escaping (Event) -> Void
+    ) {
         self.connection = connection
+        self.verify = verify
         self.onEvent = onEvent
     }
 
@@ -287,13 +294,25 @@ final class ClientConnection {
             let deviceInfo: LoggerStore.Info.DeviceInfo
             let appInfo: LoggerStore.Info.AppInfo
             let launchedAt: Date
+            let processID: Int32?
         }
         guard let hello = try? JSONDecoder().decode(ClientHello.self, from: body) else { return }
+        // Bonjour shows every NetworkTrail on the network, so the app says hello to each Mac. Only the Mac that sees
+        // the process answers; the SDK sends no request before that answer. A rejected hello gets no row.
+        guard let processID = hello.processID,
+              let bundleIdentifier = hello.appInfo.bundleIdentifier,
+              let deviceName = verify(ClientClaim(
+                  processID: processID, bundleIdentifier: bundleIdentifier, deviceName: hello.deviceInfo.name,
+                  peer: connection.endpoint
+              )) else {
+            close()
+            return
+        }
         clientID = hello.deviceId
         clientLaunchedAt = hello.launchedAt
         let client = CapturedClient(
             id: hello.deviceId,
-            deviceName: hello.deviceInfo.name,
+            deviceName: deviceName,
             appName: hello.appInfo.name ?? "App",
             bundleIdentifier: hello.appInfo.bundleIdentifier ?? "—",
             systemVersion: hello.deviceInfo.systemVersion

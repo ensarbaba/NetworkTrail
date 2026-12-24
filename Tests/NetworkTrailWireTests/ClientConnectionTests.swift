@@ -77,6 +77,17 @@ struct ClientConnectionTests {
         #expect(finished.createdAt == taskStart)
     }
 
+    @Test func helloThatNoDeviceRunsGetsNoRowAndCloses() throws {
+        let recorder = Recorder()
+        recorder.answer = nil
+        defer { recorder.connection.close() }
+
+        recorder.connection.process(data: try helloPacket() + createdPacket(id: UUID(), at: Date()))
+
+        #expect(recorder.events.isEmpty)
+        #expect(recorder.isClosed)
+    }
+
     // MARK: - Packets
 
     /// The JSON keys of the hello that the Mac decodes.
@@ -86,7 +97,7 @@ struct ClientConnectionTests {
          "deviceInfo": {"name": "iPhone 17", "model": "iPhone18,1", "localizedModel": "iPhone18,1",
                         "systemName": "iOS", "systemVersion": "27.0"},
          "appInfo": {"bundleIdentifier": "com.example.Demo", "name": "Demo"},
-         "launchedAt": 0}
+         "launchedAt": 0, "processID": 4242}
         """
         return try PulsePacketCodec.encode(code: PulsePacketCode.clientHello.rawValue, body: Data(json.utf8))
     }
@@ -128,9 +139,11 @@ struct ClientConnectionTests {
 private final class Recorder {
     var events: [SessionEvent] = []
     var isClosed = false
+    var answer: String? = "iPhone 17"
 
     lazy var connection = ClientConnection(
-        connection: NWConnection(host: "127.0.0.1", port: 9, using: .tcp)
+        connection: NWConnection(host: "127.0.0.1", port: 9, using: .tcp),
+        verify: { [unowned self] _ in answer }
     ) { [unowned self] event in
         switch event {
         case .inspector(let event): events.append(event)
