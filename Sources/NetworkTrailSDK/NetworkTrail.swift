@@ -4,8 +4,8 @@ import PulseProxy
 
 /// Debug-only API: captures `URLSession` traffic and sends it to the NetworkTrail Mac app.
 ///
-/// Pulse captures the traffic (`PulseProxy`), and `LocalhostSender` sends it to the Mac app on `127.0.0.1`.
-/// That address is the Mac only for apps in the iOS Simulator.
+/// Pulse captures the traffic (`PulseProxy`), and `BonjourSender` sends it to the NetworkTrail Mac app that
+/// Bonjour finds and that can see this process.
 @MainActor
 public enum NetworkTrail {
     /// `NetworkLogger.enableProxy()` swizzles `URLSession` and must run only once per process.
@@ -19,7 +19,7 @@ public enum NetworkTrail {
             isProxyEnabled = true
         }
         guard senderTask == nil else { return }
-        senderTask = Task { await LocalhostSender().run() }
+        senderTask = Task { await BonjourSender().run() }
     }
 
     /// Stop sending to the Mac app. The `URLSession` capture keeps running in this process.

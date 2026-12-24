@@ -3,9 +3,11 @@ import Network
 import NetworkTrailProtocol
 import Pulse
 
-/// Mac-side listener for Simulator apps: accept TCP on `LocalhostEndpoint`, decode Pulse packets, notify the UI.
+/// Mac-side listener for iOS apps: accept TCP connections on the Bonjour service `NetworkTrailService.type`,
+/// decode Pulse packets, notify the UI.
 ///
-/// It binds only `127.0.0.1`, so only apps on this Mac can connect; Simulator apps run on this Mac.
+/// Simulator apps and iPhones on the same network find it through Bonjour. `ClientVerifier` lets only apps that
+/// this Mac can see send requests.
 /// The packets use the Pulse `RemoteLogger` format. Inbound bytes go through `PulsePacketCodec.decode`;
 /// hello/ping/resume replies go through `PulsePacketCodec.encode`.
 @MainActor
@@ -16,6 +18,10 @@ public final class PulseListenerServer {
     private var listener: NWListener?
     private var connections: [ObjectIdentifier: ClientConnection] = [:]
     private let onEvent: (@Sendable (SessionEvent) -> Void)?
+    /// Held while this copy runs. A second copy cannot take it, so it does not publish a second service:
+    /// the apps would split between two copies.
+    private var instanceLock: Int32 = -1
+    private static let lockPath = (NSTemporaryDirectory() as NSString).appendingPathComponent("NetworkTrail.lock")
 
     /// - Parameter onEvent: Called when an app connects or drops, a request row changes, or the listener
     ///   itself is ready or failed. The Mac UI (`SessionStore`) is the usual listener.
@@ -23,12 +29,17 @@ public final class PulseListenerServer {
         self.onEvent = onEvent
     }
 
-    /// Start accepting connections on `LocalhostEndpoint`. Safe to call twice: the second call is ignored
+    /// Publish the Bonjour service and start accepting connections. Safe to call twice: the second call is ignored
     /// while a listener already exists, also a failed one. `restart()` replaces a failed listener.
     public func start() {
         guard listener == nil else { return }
+        guard takeInstanceLock() else {
+            onEvent?(.listenerFailed("another copy of NetworkTrail is running"))
+            return
+        }
         do {
             let listener = try NWListener(using: Self.makeParameters())
+            listener.service = NWListener.Service(type: NetworkTrailService.type)
             listener.stateUpdateHandler = { [weak self] state in
                 Task { @MainActor in
                     self?.handleListenerState(state)
@@ -46,8 +57,8 @@ public final class PulseListenerServer {
         }
     }
 
-    /// Discard the listener and start a new one. Use it after a failure: a failed `NWListener` stays failed
-    /// when the port becomes free again.
+    /// Discard the listener and start a new one. Use it after a failure: a failed `NWListener` stays failed,
+    /// and the other copy can be gone.
     public func restart() {
         if let listener {
             // Without handlers, the `.cancelled` state of the old listener does not reach the UI.
@@ -59,18 +70,24 @@ public final class PulseListenerServer {
         start()
     }
 
-    /// Plain TCP bound to `127.0.0.1`, with keepalive so a dead peer is noticed even when no data flows.
+    private func takeInstanceLock() -> Bool {
+        if instanceLock >= 0 { return true }
+        let descriptor = open(Self.lockPath, O_CREAT | O_RDWR, 0o600)
+        guard descriptor >= 0 else { return false }
+        guard flock(descriptor, LOCK_EX | LOCK_NB) == 0 else {
+            Darwin.close(descriptor)
+            return false
+        }
+        instanceLock = descriptor
+        return true
+    }
+
+    /// Plain TCP on a free port, with keepalive so a dead peer is noticed even when no data flows.
     private static func makeParameters() -> NWParameters {
         let tcp = NWProtocolTCP.Options()
         tcp.enableKeepalive = true
         tcp.keepaliveIdle = 4
-        let parameters = NWParameters(tls: nil, tcp: tcp)
-        parameters.requiredLocalEndpoint = .hostPort(
-            host: NWEndpoint.Host(LocalhostEndpoint.host),
-            port: NWEndpoint.Port(rawValue: LocalhostEndpoint.port)!
-        )
-        parameters.allowLocalEndpointReuse = true
-        return parameters
+        return NWParameters(tls: nil, tcp: tcp)
     }
 
     private func handleListenerState(_ state: NWListener.State) {
@@ -78,19 +95,10 @@ public final class PulseListenerServer {
         case .ready:
             onEvent?(.listenerReady)
         case .waiting(let error), .failed(let error):
-            onEvent?(.listenerFailed(Self.reason(for: error)))
+            onEvent?(.listenerFailed(error.localizedDescription))
         default:
             break
         }
-    }
-
-    /// Reason for the UI. A port in use is the usual failure; its `NWError.localizedDescription` is long:
-    /// "The operation couldn’t be completed. (Network.NWError error 48 - Address already in use)".
-    private static func reason(for error: NWError) -> String {
-        if case .posix(.EADDRINUSE) = error {
-            return "port \(LocalhostEndpoint.port) is in use by another app"
-        }
-        return error.localizedDescription
     }
 
     /// Wrap one accepted TCP connection as a `ClientConnection` and start reading packets.
