@@ -20,8 +20,8 @@ public struct HealthLimits: Equatable, Sendable {
 /// - Failed: status 400–599, or an error without a response. A call that the app cancelled
 ///   (`URLError.cancelled`) is not failed.
 /// - Slow: a finished call that took longer than `HealthLimits.slowDuration`.
-/// - Duplicate: the same app, method, URL (with query), and request body as a call that started
-///   at most `HealthLimits.duplicateWindow` before it. The first call of a group is not a duplicate,
+/// - Duplicate: a finished call with the same app, method, URL (with query), and request body as a finished call
+///   that started at most `HealthLimits.duplicateWindow` before it. The first call of a group is not a duplicate,
 ///   so the count is the number of extra calls.
 public struct SessionInsights: Equatable, Sendable {
     public let failed: Set<CapturedRequest.ID>
@@ -43,6 +43,8 @@ public struct SessionInsights: Equatable, Sendable {
             if let duration = request.duration, duration > limits.slowDuration {
                 slow.insert(request.id)
             }
+            // The request body is not known until the call finishes, so different calls in flight can look the same.
+            guard request.isComplete else { continue }
             let key = CallKey(request)
             if let previousStart = latestStart[key],
                request.createdAt.timeIntervalSince(previousStart) <= limits.duplicateWindow {

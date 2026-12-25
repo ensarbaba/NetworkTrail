@@ -61,6 +61,16 @@ struct SessionInsightsTests {
         #expect(SessionInsights(requests: requests, limits: .defaults).duplicates.isEmpty)
     }
 
+    @Test func callsInFlightAreNotDuplicates() {
+        // The request body is not known yet, so two different POST calls look the same.
+        let requests = [
+            call(at: 0, method: "POST", status: nil),
+            call(at: 0.1, method: "POST", status: nil),
+        ]
+
+        #expect(SessionInsights(requests: requests, limits: .defaults).duplicates.isEmpty)
+    }
+
     @Test func orderOfTheRequestsDoesNotMatter() {
         let requests = [call(at: 0), call(at: 0.5, status: 500), call(at: 1, duration: 3)]
 

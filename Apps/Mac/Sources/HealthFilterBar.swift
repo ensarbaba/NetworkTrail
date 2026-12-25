@@ -96,7 +96,7 @@ private struct HealthRulesView: View {
                 }
             } note: {
                 Text(
-                    "Same app, method, URL, and body. The first call does not count. "
+                    "Only finished calls with the same app, method, URL, and body. The first call does not count. "
                         + "Default \(secondsText(HealthLimits.defaults.duplicateWindow))."
                 )
             }
@@ -194,7 +194,7 @@ extension HealthFilter {
         case .slow:
             return "Finished calls that took longer than \(secondsText(limits.slowDuration))."
         case .duplicates:
-            return "Calls with the same method, URL, and body as an earlier call of the same app within "
+            return "Finished calls with the same method, URL, and body as an earlier call of the same app within "
                 + "\(secondsText(limits.duplicateWindow)). The first call does not count."
         }
     }
