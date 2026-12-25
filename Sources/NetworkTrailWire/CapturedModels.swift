@@ -79,6 +79,11 @@ public struct CapturedError: Hashable, Sendable {
     /// `NSError.debugDescription` from the app: domain, code, message, and user info.
     public var debugDescription: String
 
+    /// The app cancelled the call, so it is not a failure.
+    public var isCancelled: Bool {
+        domain == NSURLErrorDomain && code == URLError.cancelled.rawValue
+    }
+
     /// A short title: the message of the app, or else the name of an `NSURLErrorDomain` code ("Cannot find host"),
     /// or else "<domain> error <code>".
     ///

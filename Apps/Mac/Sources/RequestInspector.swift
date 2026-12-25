@@ -275,7 +275,7 @@ private struct ErrorBanner: View {
                     .fontWeight(.semibold)
             } icon: {
                 Image(systemName: "exclamationmark.triangle.fill")
-                    .foregroundStyle(.red)
+                    .foregroundStyle(error.isCancelled ? Color.secondary : .red)
             }
             // `verbatim` keeps the code as sent: "-1003", not "-1,003".
             Text(verbatim: "\(error.domain) · \(error.code)")

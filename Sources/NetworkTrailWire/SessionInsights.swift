@@ -62,7 +62,7 @@ public struct SessionInsights: Equatable, Sendable {
             return (400...599).contains(statusCode)
         }
         guard let error = request.error else { return false }
-        return !(error.domain == NSURLErrorDomain && error.code == URLError.cancelled.rawValue)
+        return !error.isCancelled
     }
 
     /// What makes two calls the same call.

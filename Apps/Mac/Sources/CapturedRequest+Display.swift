@@ -3,17 +3,17 @@ import NetworkTrailWire
 
 /// The text and colors that the Mac app shows for a request.
 extension CapturedRequest {
-    /// Status code, "Failed" for a call that ended with an error and no response, "—" if finished with no code,
-    /// or an ellipsis while in flight.
+    /// Status code, "Cancelled" or "Failed" for a call that ended with an error and no response,
+    /// "—" if finished with no code, or an ellipsis while in flight.
     var statusText: String {
         if let statusCode { return String(statusCode) }
-        if error != nil { return "Failed" }
+        if let error { return error.isCancelled ? "Cancelled" : "Failed" }
         return isComplete ? "—" : "…"
     }
 
-    /// Red for errors and 5xx, orange for 4xx, green for 2xx; secondary for 3xx, unknown, and in flight.
+    /// Red for errors and 5xx, orange for 4xx, green for 2xx; secondary for 3xx, cancelled, unknown, and in flight.
     var statusColor: Color {
-        if error != nil { return .red }
+        if let error, !error.isCancelled { return .red }
         switch statusCode {
         case .some(200..<300): return .green
         case .some(400..<500): return .orange

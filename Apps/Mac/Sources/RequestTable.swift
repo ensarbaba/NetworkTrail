@@ -59,7 +59,7 @@ struct RequestTable: View {
                     .foregroundStyle(request.statusColor)
                     .monospacedDigit()
             }
-            .width(60)
+            .width(70)
             .customizationID("status")
             .disabledCustomizationBehavior(.visibility)
             TableColumn("Method") { request in
