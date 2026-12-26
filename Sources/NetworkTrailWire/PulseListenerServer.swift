@@ -21,14 +21,14 @@ public final class PulseListenerServer {
     private var iPhoneListener: NWListener?
     private var receivesFromIPhones = false
     private var connections: [ObjectIdentifier: ClientConnection] = [:]
-    private let onEvent: (@Sendable (SessionEvent) -> Void)?
+    private let onEvent: (@MainActor (SessionEvent) -> Void)?
     /// Held while this copy runs. A second copy cannot take it, so the apps do not split between two copies.
     private var instanceLock: Int32 = -1
     private static let lockPath = (NSTemporaryDirectory() as NSString).appendingPathComponent("NetworkTrail.lock")
 
     /// - Parameter onEvent: Called when an app connects or drops, a request row changes, or the listener
     ///   itself is ready or failed. The Mac UI (`SessionStore`) is the usual listener.
-    public init(onEvent: (@Sendable (SessionEvent) -> Void)? = nil) {
+    public init(onEvent: (@MainActor (SessionEvent) -> Void)? = nil) {
         self.onEvent = onEvent
     }
 

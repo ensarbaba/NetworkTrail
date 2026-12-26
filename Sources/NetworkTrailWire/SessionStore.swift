@@ -102,9 +102,7 @@ public final class SessionStore {
     public func startListening() {
         guard server == nil else { return }
         let server = PulseListenerServer { [weak self] event in
-            Task { @MainActor in
-                self?.handle(event)
-            }
+            self?.handle(event)
         }
         self.server = server
         server.setReceivesFromIPhones(receivesFromIPhones)
