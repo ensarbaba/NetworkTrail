@@ -56,6 +56,8 @@ public final class SessionStore {
     /// Request updates that arrived while paused, in arrival order. A newer update of a request
     /// replaces the older one in its place.
     private var pausedUpdates: [CapturedRequest] = []
+    /// Calls that were in progress at Clear. Each one sends one more update, at its end, and that update is ignored.
+    private var clearedCallIDs: Set<UUID> = []
     /// The limits of the Slow and Duplicate rules. Saved on each change.
     public var healthLimits = HealthLimits.saved {
         didSet {
@@ -130,6 +132,7 @@ public final class SessionStore {
                 clients[index].isConnected = false
             }
         case .requestUpdated(let request):
+            if clearedCallIDs.remove(request.id) != nil { return }
             if isPaused {
                 if let index = pausedUpdates.firstIndex(where: { $0.id == request.id }) {
                     pausedUpdates[index] = request
@@ -231,7 +234,11 @@ public final class SessionStore {
     }
 
     /// Remove the requests in `scope`, and the updates of `scope` that wait for Resume. The app rows stay.
+    /// A removed call that is still in progress does not come back when it finishes.
     public func clearRequests() {
+        for request in requests + pausedUpdates where isInScope(request) && !request.isComplete {
+            clearedCallIDs.insert(request.id)
+        }
         requests.removeAll(where: isInScope)
         pausedUpdates.removeAll(where: isInScope)
         if selectedRequest == nil {

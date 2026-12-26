@@ -122,6 +122,23 @@ struct SessionStoreTests {
         #expect(store.scope == .all)
     }
 
+    @Test(arguments: [false, true])
+    func callInProgressAtClearDoesNotComeBack(isPaused: Bool) {
+        let store = makeStore()
+        let started = request(app: appA, url: "https://a.com/1")
+        var finished = started
+        finished.statusCode = 200
+        finished.isComplete = true
+        if isPaused { store.togglePause() }
+
+        store.handle(.requestUpdated(started))
+        store.clearRequests()
+        store.handle(.requestUpdated(finished))
+        if isPaused { store.togglePause() }
+
+        #expect(store.requests.isEmpty)
+    }
+
     @Test func lateDisconnectOfAnOldConnectionKeepsTheAppConnected() {
         let store = makeStore()
         let old = client(appA, connectedAt: Date(timeIntervalSince1970: 1_000))
