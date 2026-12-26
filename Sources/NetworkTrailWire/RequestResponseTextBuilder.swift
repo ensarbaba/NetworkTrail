@@ -5,8 +5,8 @@ import Foundation
 ///
 /// Two comment lines (app and device; start and duration), the request line `METHOD URL` with the request
 /// headers and body, then the status line `HTTP 200` with the response headers and body. A call without
-/// a response has a comment line with the error in place of the response. Nothing is redacted: headers and
-/// bodies are as sent, also tokens and cookies. Numbers have a fixed format, not the format of the Mac locale.
+/// a response has a comment line with the error in place of the response. Numbers have a fixed format, not
+/// the format of the Mac locale. This type masks no secrets: `SessionStore.requestAndResponseText(of:)` does it.
 public enum RequestResponseTextBuilder {
     /// The largest text of one body, in UTF-8 bytes. A longer body is cut, and a comment line says so.
     /// Two bodies at the limit stay below the 40,000 characters that Slack keeps of a message.
