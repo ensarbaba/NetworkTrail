@@ -91,12 +91,15 @@ struct RequestTable: View {
             .customizationID("size")
             .defaultVisibility(secondaryColumnVisibility)
             TableColumn("Duration") { request in
+                let isSlow = insights.slow.contains(request.id)
                 Text(request.durationText)
                     .monospacedDigit()
                     // `HierarchicalShapeStyle.primary`, not `Color.primary`: the same default style as the other cells.
                     .foregroundStyle(
-                        insights.slow.contains(request.id) ? AnyShapeStyle(Color.orange) : AnyShapeStyle(HierarchicalShapeStyle.primary)
+                        isSlow ? AnyShapeStyle(Color.orange) : AnyShapeStyle(HierarchicalShapeStyle.primary)
                     )
+                    // VoiceOver cannot read the color.
+                    .accessibilityLabel(isSlow ? "\(request.durationText), slow" : request.durationText)
             }
             .width(70)
             .customizationID("duration")
