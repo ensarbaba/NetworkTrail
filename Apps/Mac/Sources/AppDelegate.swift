@@ -14,6 +14,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var closesRestoredWindows = false
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        // Removes View > Show Tab Bar. Its "+" button would open a second request window.
+        NSWindow.allowsAutomaticWindowTabbing = false
         store.startListening()
         // The open event is available here, not yet in `applicationWillFinishLaunching`.
         if Self.isLoginLaunch(NSAppleEventManager.shared().currentAppleEvent), MenuBarItemSetting.isShown {
