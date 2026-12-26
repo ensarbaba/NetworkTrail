@@ -124,8 +124,9 @@ public final class SessionStore {
         case .clientConnected(let client):
             clients.removeAll { $0.id == client.id }
             clients.insert(client, at: 0)
-        case .clientDisconnected(let id):
-            if let index = clients.firstIndex(where: { $0.id == id }) {
+        case .clientDisconnected(let client):
+            // Compares the whole value, with `connectedAt`: a newer connection of the same app is not equal.
+            if let index = clients.firstIndex(of: client) {
                 clients[index].isConnected = false
             }
         case .requestUpdated(let request):

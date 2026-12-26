@@ -162,6 +162,6 @@ private extension SessionEvent {
     }
 
     var disconnectedID: String? {
-        if case .clientDisconnected(let id) = self { id } else { nil }
+        if case .clientDisconnected(let client) = self { client.id } else { nil }
     }
 }

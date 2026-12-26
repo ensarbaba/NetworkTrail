@@ -100,7 +100,8 @@ struct SessionStoreTests {
     @Test func clearAndRemoveAppKeepOtherApps() {
         let store = makeStore()
         store.handle(.clientConnected(client(appA)))
-        store.handle(.clientConnected(client(appB)))
+        let connectionOfB = client(appB)
+        store.handle(.clientConnected(connectionOfB))
         let rowOfA = request(app: appA, url: "https://a.com/1")
         let rowOfB = request(app: appB, url: "https://a.com/2")
         store.handle(.requestUpdated(rowOfA))
@@ -113,12 +114,26 @@ struct SessionStoreTests {
         #expect(store.clients.count == 2)
 
         store.scope = .app(appB)
-        store.handle(.clientDisconnected(appB))
+        store.handle(.clientDisconnected(connectionOfB))
         store.removeApp(appB)
 
         #expect(store.clients.map(\.id) == [appA])
         #expect(store.requests.isEmpty)
         #expect(store.scope == .all)
+    }
+
+    @Test func lateDisconnectOfAnOldConnectionKeepsTheAppConnected() {
+        let store = makeStore()
+        let old = client(appA, connectedAt: Date(timeIntervalSince1970: 1_000))
+        let new = client(appA, connectedAt: Date(timeIntervalSince1970: 1_002))
+        store.handle(.clientConnected(old))
+        store.handle(.clientConnected(new))
+
+        store.handle(.clientDisconnected(old))
+        #expect(store.clients.map(\.isConnected) == [true])
+
+        store.handle(.clientDisconnected(new))
+        #expect(store.clients.map(\.isConnected) == [false])
     }
 
     @Test func displayAndCopiesMaskSecretsUntilShowSecrets() async {
@@ -155,7 +170,10 @@ struct SessionStoreTests {
         )
     }
 
-    private func client(_ id: String) -> CapturedClient {
-        CapturedClient(id: id, deviceName: "iPhone", appName: id, bundleIdentifier: id, systemVersion: "27.0")
+    private func client(_ id: String, connectedAt: Date = Date()) -> CapturedClient {
+        CapturedClient(
+            id: id, deviceName: "iPhone", appName: id, bundleIdentifier: id, systemVersion: "27.0",
+            connectedAt: connectedAt
+        )
     }
 }

@@ -198,7 +198,7 @@ final class ClientConnection {
     private let onEvent: (Event) -> Void
     private let verify: (ClientClaim) -> String?
     private var buffer = Data()
-    private var clientID: String?
+    private var client: CapturedClient?
     private var clientLaunchedAt: Date?
     /// The start of each call in flight. Pulse gives a completed event the date of its end.
     private var startDates: [UUID: Date] = [:]
@@ -231,8 +231,8 @@ final class ClientConnection {
         isClosed = true
         pingTimer?.cancel()
         connection.cancel()
-        if let clientID {
-            onEvent(.inspector(.clientDisconnected(clientID)))
+        if let client {
+            onEvent(.inspector(.clientDisconnected(client)))
         }
         onEvent(.disconnected(connection))
     }
@@ -293,11 +293,11 @@ final class ClientConnection {
             send(code: .ping)
         case .storeEventNetworkTaskCreated:
             if let event = try? JSONDecoder().decode(LoggerStore.Event.NetworkTaskCreated.self, from: packet.body),
-               let clientID, let clientLaunchedAt {
+               let client, let clientLaunchedAt {
                 startDates[event.taskId] = event.createdAt
                 let request = CapturedRequest(
                     id: event.taskId,
-                    clientID: clientID,
+                    clientID: client.id,
                     clientLaunchedAt: clientLaunchedAt,
                     createdAt: event.createdAt,
                     method: event.originalRequest.httpMethod ?? "GET",
@@ -315,12 +315,12 @@ final class ClientConnection {
             }
         case .storeEventNetworkTaskCompleted:
             if let event = try? PulseNetworkMessageCodec.decode(packet.body),
-               let clientID, let clientLaunchedAt {
+               let client, let clientLaunchedAt {
                 let status = event.response?.statusCode
                 let duration = event.metrics?.taskInterval.duration
                 let request = CapturedRequest(
                     id: event.taskId,
-                    clientID: clientID,
+                    clientID: client.id,
                     clientLaunchedAt: clientLaunchedAt,
                     createdAt: startDates.removeValue(forKey: event.taskId)
                         ?? event.metrics?.taskInterval.start ?? event.createdAt,
@@ -367,7 +367,6 @@ final class ClientConnection {
             close()
             return
         }
-        clientID = hello.deviceId
         clientLaunchedAt = hello.launchedAt
         let client = CapturedClient(
             id: hello.deviceId,
@@ -376,6 +375,7 @@ final class ClientConnection {
             bundleIdentifier: hello.appInfo.bundleIdentifier ?? "—",
             systemVersion: hello.deviceInfo.systemVersion
         )
+        self.client = client
         onEvent(.inspector(.clientConnected(client)))
 
         let response = PulseServerHello(version: PulseListenerServer.protocolVersionString)

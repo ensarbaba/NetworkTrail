@@ -168,8 +168,8 @@ public struct CapturedError: Hashable, Sendable {
 public enum SessionEvent: Sendable {
     /// A device connected.
     case clientConnected(CapturedClient)
-    /// The device with this id disconnected.
-    case clientDisconnected(String)
+    /// This connection of the app closed. The app can already have a newer connection.
+    case clientDisconnected(CapturedClient)
     /// Insert or replace this request row (in flight or finished).
     case requestUpdated(CapturedRequest)
     /// The listener cannot accept connections. Associated value is the reason.
