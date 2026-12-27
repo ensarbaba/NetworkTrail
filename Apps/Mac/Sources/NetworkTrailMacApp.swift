@@ -87,8 +87,7 @@ struct NetworkTrailMacApp: App {
         )
     }
 
-    /// Put the cursor in the toolbar search field. macOS 14 has no SwiftUI call for this
-    /// (`searchFocused` needs macOS 15). SwiftUI shows `.searchable` as an `NSSearchToolbarItem`.
+    /// Put the cursor in the toolbar search field. SwiftUI shows `.searchable` as an `NSSearchToolbarItem`.
     private static func focusSearchField() {
         let searchItem = NSApp.keyWindow?.toolbar?.items.lazy.compactMap { $0 as? NSSearchToolbarItem }.first
         searchItem?.beginSearchInteraction()

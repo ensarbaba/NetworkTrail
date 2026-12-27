@@ -22,7 +22,7 @@ NetworkTrail is a Mac app. It shows the `URLSession` traffic of a Debug iOS app 
 
 ## Requirements
 
-- macOS 14 or later
+- macOS 15 or later
 - Xcode 26 or later
 - iOS 17 or later, in the Simulator or on an iPhone
 

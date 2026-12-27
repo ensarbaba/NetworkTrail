@@ -75,7 +75,7 @@ private struct InspectorResizeHandle: View {
                     .contentShape(Rectangle())
                     .onHover { isInside in
                         if isInside {
-                            Self.resizeCursor.push()
+                            NSCursor.columnResize.push()
                         } else {
                             NSCursor.pop()
                         }
@@ -112,13 +112,5 @@ private struct InspectorResizeHandle: View {
 
     private func clamped(_ proposedWidth: CGFloat) -> CGFloat {
         Swift.min(Swift.max(proposedWidth, InspectorWidth.min), upperLimit)
-    }
-
-    /// The column-resize cursor (macOS 15 and later), else the left-right resize cursor.
-    private static var resizeCursor: NSCursor {
-        if #available(macOS 15, *) {
-            return .columnResize
-        }
-        return .resizeLeftRight
     }
 }

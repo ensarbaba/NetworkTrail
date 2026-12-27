@@ -5,7 +5,7 @@ let package = Package(
     name: "NetworkTrail",
     platforms: [
         .iOS(.v17),
-        .macOS(.v14),
+        .macOS("15.0"),
     ],
     products: [
         .library(name: "NetworkTrailSDK", targets: ["NetworkTrailSDK"]),
