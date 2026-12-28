@@ -64,7 +64,7 @@ private extension Server {
             } catch {
                 return .error(
                     "NetworkTrail does not answer. Ask the user to open NetworkTrail and to turn on "
-                        + "\"Allow AI agents to read requests\" in NetworkTrail > Settings."
+                        + "\"Enable MCP Server\" in NetworkTrail > Settings."
                 )
             }
         }

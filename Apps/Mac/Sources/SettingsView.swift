@@ -49,6 +49,7 @@ struct SettingsView: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.leading, 20)
             }
+            AgentSettingsSection()
         }
         .padding(20)
         .frame(width: 420, alignment: .leading)

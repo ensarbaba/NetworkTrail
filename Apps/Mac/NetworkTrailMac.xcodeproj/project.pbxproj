@@ -40,8 +40,8 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
-		E1F2A30000000014 /* embed-simulator-framework.sh */ = {isa = PBXFileReference; lastKnownFileType = text.script.sh; name = "embed-simulator-framework.sh"; path = "Scripts/embed-simulator-framework.sh"; sourceTree = SOURCE_ROOT; };
 		E1F2A30000000013 /* Shared.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = Shared.xcconfig; path = ../../Config/Shared.xcconfig; sourceTree = SOURCE_ROOT; };
+		E1F2A30000000014 /* embed-simulator-framework.sh */ = {isa = PBXFileReference; lastKnownFileType = text.script.sh; name = "embed-simulator-framework.sh"; path = "Scripts/embed-simulator-framework.sh"; sourceTree = SOURCE_ROOT; };
 		E1F2A30000000020 /* NetworkTrail.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = NetworkTrail.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		E1F2A30000000021 /* networktrail-mcp */ = {isa = PBXFileReference; explicitFileType = "compiled.mach-o.executable"; includeInIndex = 0; path = "networktrail-mcp"; sourceTree = BUILT_PRODUCTS_DIR; };
 		E1F2A30000000022 /* NetworkTrailMacTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = NetworkTrailMacTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -219,9 +219,9 @@
 			);
 			fileSystemSynchronizedGroups = (
 				E1F2A30000000044 /* Logic */,
+				E1F2A30000000045 /* Tests */,
 				E1F2A30000000046 /* Shared */,
 				E1F2A30000000047 /* Protocol */,
-				E1F2A30000000045 /* Tests */,
 			);
 			name = NetworkTrailMacTests;
 			packageProductDependencies = (
@@ -411,49 +411,13 @@
 			};
 			name = Release;
 		};
-		E1F2A30000000081 /* Debug */ = {
-			isa = XCBuildConfiguration;
-			baseConfigurationReference = E1F2A30000000013 /* Shared.xcconfig */;
-			buildSettings = {
-				ALWAYS_SEARCH_USER_PATHS = NO;
-				CLANG_ENABLE_MODULES = YES;
-				CLANG_ENABLE_OBJC_ARC = YES;
-				COPY_PHASE_STRIP = NO;
-				DEBUG_INFORMATION_FORMAT = dwarf;
-				ENABLE_TESTABILITY = YES;
-				GCC_OPTIMIZATION_LEVEL = 0;
-				GCC_PREPROCESSOR_DEFINITIONS = (
-					"DEBUG=1",
-					"$(inherited)",
-				);
-				ONLY_ACTIVE_ARCH = YES;
-				SDKROOT = macosx;
-				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
-				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
-			};
-			name = Debug;
-		};
-		E1F2A30000000082 /* Release */ = {
-			isa = XCBuildConfiguration;
-			baseConfigurationReference = E1F2A30000000013 /* Shared.xcconfig */;
-			buildSettings = {
-				ALWAYS_SEARCH_USER_PATHS = NO;
-				CLANG_ENABLE_MODULES = YES;
-				CLANG_ENABLE_OBJC_ARC = YES;
-				COPY_PHASE_STRIP = NO;
-				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
-				SDKROOT = macosx;
-				SWIFT_COMPILATION_MODE = wholemodule;
-			};
-			name = Release;
-		};
 		E1F2A30000000063 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_IDENTITY = "-";
 				CODE_SIGN_STYLE = Automatic;
 				ENABLE_HARDENED_RUNTIME = YES;
-				PRODUCT_BUNDLE_IDENTIFIER = "io.github.ensarbaba.NetworkTrail.mcp";
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.ensarbaba.NetworkTrail.mcp;
 				PRODUCT_MODULE_NAME = NetworkTrailMCP;
 				PRODUCT_NAME = "networktrail-mcp";
 				SKIP_INSTALL = YES;
@@ -467,7 +431,7 @@
 				CODE_SIGN_IDENTITY = "-";
 				CODE_SIGN_STYLE = Automatic;
 				ENABLE_HARDENED_RUNTIME = YES;
-				PRODUCT_BUNDLE_IDENTIFIER = "io.github.ensarbaba.NetworkTrail.mcp";
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.ensarbaba.NetworkTrail.mcp;
 				PRODUCT_MODULE_NAME = NetworkTrailMCP;
 				PRODUCT_NAME = "networktrail-mcp";
 				SKIP_INSTALL = YES;
@@ -533,6 +497,42 @@
 			};
 			name = Release;
 		};
+		E1F2A30000000081 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = E1F2A30000000013 /* Shared.xcconfig */;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_TESTABILITY = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"DEBUG=1",
+					"$(inherited)",
+				);
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = macosx;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = Debug;
+		};
+		E1F2A30000000082 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = E1F2A30000000013 /* Shared.xcconfig */;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				SDKROOT = macosx;
+				SWIFT_COMPILATION_MODE = wholemodule;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -541,15 +541,6 @@
 			buildConfigurations = (
 				E1F2A30000000061 /* Debug */,
 				E1F2A30000000062 /* Release */,
-			);
-			defaultConfigurationIsVisible = 0;
-			defaultConfigurationName = Release;
-		};
-		E1F2A30000000080 /* Build configuration list for PBXProject "NetworkTrailMac" */ = {
-			isa = XCConfigurationList;
-			buildConfigurations = (
-				E1F2A30000000081 /* Debug */,
-				E1F2A30000000082 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
@@ -577,6 +568,15 @@
 			buildConfigurations = (
 				E1F2A3000000006A /* Debug */,
 				E1F2A3000000006B /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		E1F2A30000000080 /* Build configuration list for PBXProject "NetworkTrailMac" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				E1F2A30000000081 /* Debug */,
+				E1F2A30000000082 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

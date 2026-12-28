@@ -10,7 +10,7 @@ struct SetupSnippetView: View {
             SetupSnippetContent(title: "Setup Snippet", style: .sheet, codeScrolls: false)
             HStack {
                 Spacer()
-                CopySnippetButton()
+                CopyButton(title: "Copy Snippet", text: SimulatorSnippet.source)
                 Button("Done") {
                     dismiss()
                 }
@@ -42,7 +42,7 @@ struct FirstRunView: View {
     private func column(codeScrolls: Bool) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             SetupSnippetContent(title: "Connect your first app", style: .firstRun, codeScrolls: codeScrolls)
-            CopySnippetButton()
+            CopyButton(title: "Copy Snippet", text: SimulatorSnippet.source)
                 .controlSize(.large)
         }
     }
@@ -120,22 +120,5 @@ private struct SetupSnippetContent: View {
             .fixedSize()
             .textSelection(.enabled)
             .padding(10)
-    }
-}
-
-/// Copies the snippet and shows "Copied" for 2 seconds.
-private struct CopySnippetButton: View {
-    @State private var isCopied = false
-
-    var body: some View {
-        Button(isCopied ? "Copied" : "Copy Snippet") {
-            Pasteboard.copy(SimulatorSnippet.source)
-            isCopied = true
-        }
-        .task(id: isCopied) {
-            guard isCopied else { return }
-            try? await Task.sleep(for: .seconds(2))
-            isCopied = false
-        }
     }
 }
