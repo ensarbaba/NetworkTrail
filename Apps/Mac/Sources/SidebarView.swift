@@ -1,5 +1,4 @@
 import SwiftUI
-import NetworkTrailWire
 
 /// "All Requests", then one row for each app. The selection sets `SessionStore.scope`.
 struct SidebarView: View {

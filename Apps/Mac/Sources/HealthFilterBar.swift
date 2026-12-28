@@ -1,5 +1,4 @@
 import SwiftUI
-import NetworkTrailWire
 
 /// All, Failed, Slow, and Duplicates above the request table, each with its count in the selected app
 /// (`SessionStore.insights`: without hidden hosts, not narrowed by the search text). One filter is active;

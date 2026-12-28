@@ -1,6 +1,5 @@
 #if DEBUG
 import Foundation
-import NetworkTrailProtocol
 
 /// First packet on each connection. Same JSON keys as the Pulse `RemoteLogger` hello,
 /// so the Mac decodes it with `LoggerStore.Info.DeviceInfo` and `LoggerStore.Info.AppInfo`.

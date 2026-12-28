@@ -1,5 +1,4 @@
 import SwiftUI
-import NetworkTrailWire
 
 /// `SessionScreen` is the Mac window: apps in the sidebar, the request pane, and the request inspector on the right.
 /// Reads `SessionStore`.

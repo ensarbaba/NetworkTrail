@@ -1,5 +1,4 @@
 import SwiftUI
-import NetworkTrailWire
 
 /// The Hosts button in the toolbar. It opens a popover with a checkbox for each host of the selected app.
 /// An unchecked host is hidden in all apps (`SessionStore.hiddenHosts`). The icon is filled while a host is hidden.

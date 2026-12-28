@@ -1,6 +1,5 @@
 import AppKit
 import SwiftUI
-import NetworkTrailWire
 
 /// The setting in the Settings window that shows the menu bar item. Off by default: the user decides.
 enum MenuBarItemSetting {

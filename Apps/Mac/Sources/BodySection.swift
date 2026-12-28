@@ -1,7 +1,6 @@
 import AppKit
 import SwiftUI
 import UniformTypeIdentifiers
-import NetworkTrailWire
 
 /// "Body · JSON · 412 bytes" with Pretty and Raw (JSON only) and Copy, then the body text or image.
 /// "No body" without a body; only the title for a binary body.

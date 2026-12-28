@@ -1,5 +1,4 @@
 import SwiftUI
-import NetworkTrailWire
 
 /// The text and colors that the Mac app shows for a request.
 extension CapturedRequest {

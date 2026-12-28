@@ -2,7 +2,6 @@
 import Combine
 import Foundation
 import Network
-import NetworkTrailProtocol
 import Pulse
 
 /// Sends captured `URLSession` events to the NetworkTrail Mac app.

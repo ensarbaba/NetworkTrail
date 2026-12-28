@@ -1,7 +1,6 @@
 #if DEBUG
 import Foundation
 import Network
-import NetworkTrailProtocol
 
 extension NWConnection {
     /// Returns a ready connection to `endpoint`, or nil when it does not accept it.

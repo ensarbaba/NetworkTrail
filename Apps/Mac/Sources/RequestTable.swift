@@ -1,5 +1,4 @@
 import SwiftUI
-import NetworkTrailWire
 
 /// The live request table (`SessionStore.filteredRequests`). A click selects a row; double-click or Return
 /// opens the inspector. The columns that show are saved, one set with the inspector and one without it.

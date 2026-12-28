@@ -47,7 +47,7 @@ The app shows in the NetworkTrail sidebar, and its requests show in the table. T
 
 ```swift
 #if DEBUG && targetEnvironment(simulator)
-Bundle(path: "/Applications/NetworkTrail.app/Contents/Frameworks/NetworkTrailDebug.framework")?.load()
+Bundle(path: "/Applications/NetworkTrail.app/Contents/Frameworks/NetworkTrailSimulator.framework")?.load()
 #endif
 ```
 
@@ -65,7 +65,7 @@ The requests show in NetworkTrail. Each row in DemoApp shows the last result of 
 
 ## How it works
 
-The snippet loads `NetworkTrailDebug.framework` into your app. The framework uses [Pulse](https://github.com/kean/Pulse) to record the `URLSession` traffic. Then it sends the records to the Mac app on `127.0.0.1:43000`.
+The snippet loads `NetworkTrailSimulator.framework` into your app. The framework uses [Pulse](https://github.com/kean/Pulse) to record the `URLSession` traffic. Then it sends the records to the Mac app on `127.0.0.1:43000`.
 
 Pulse also saves the traffic on disk, in the data container of your app: `Library/Logs/com.github.kean.logger`. By default, Pulse keeps up to 256 MB there and removes data after 14 days. NetworkTrail does not read this copy.
 

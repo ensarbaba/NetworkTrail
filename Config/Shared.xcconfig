@@ -1,4 +1,4 @@
-// Build settings for DemoApp, NetworkTrailDebug and NetworkTrailMac. Each project uses this file at project level.
+// Build settings for DemoApp, NetworkTrailSimulator and NetworkTrailMac. Each project uses this file at project level.
 // Package.swift sets the same minimums for the Swift package, because SwiftPM cannot read .xcconfig files.
 
 IPHONEOS_DEPLOYMENT_TARGET = 17.0

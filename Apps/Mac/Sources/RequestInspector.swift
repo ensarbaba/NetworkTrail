@@ -1,5 +1,4 @@
 import SwiftUI
-import NetworkTrailWire
 
 /// The inspector on the right: the selected request (`SessionStore.selectedRequest`), or "No request selected".
 ///

@@ -1,6 +1,5 @@
 #if DEBUG
 import Foundation
-import NetworkTrailProtocol
 import Pulse
 
 extension LoggerStore.Event {
