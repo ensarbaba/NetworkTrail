@@ -42,6 +42,11 @@ struct SecretRedactionTests {
     @Test(arguments: [
         ("https://example.com/get?access_token=abc&page=2#top", "https://example.com/get?access_token=********&page=2#top"),
         ("https://example.com/get?page=2&flag", "https://example.com/get?page=2&flag"),
+        ("https://example.com/done#access_token=abc&state=1", "https://example.com/done#access_token=********&state=1"),
+        ("https://example.com/get?access%5Ftoken=abc", "https://example.com/get?access%5Ftoken=********"),
+        ("https://keys.example.com/a=b", "https://keys.example.com/a=b"),
+        ("https://example.com/go?to=https://b.com/x?token=abc", "https://example.com/go?to=https://b.com/x?token=********"),
+        ("https://example.com/go?token=a?key=b&page=2", "https://example.com/go?token=********&page=2"),
         ("not a url", "not a url"),
     ])
     func secretQueryValuesAreMasked(url: String, expected: String) {
@@ -69,9 +74,51 @@ struct SecretRedactionTests {
         #expect(request.responseBody == Data(expected.utf8))
     }
 
+    /// The value has a normal name, but the text in it has a secret.
+    @Test(arguments: [
+        (#"{"url":"https:\/\/a.com\/x?access_token=abc&page=2"}"#, #"{"url":"https://a.com/x?access_token=********&page=2"}"#),
+        (#"{"data":"{\"user\":\"demo\",\"password\":\"abc\"}"}"#, #"{"data":"{\"user\":\"demo\",\"password\":\"••••••••\"}"}"#),
+        (#"{"data":"user=demo&password=abc"}"#, #"{"data":"user=demo&password=********"}"#),
+        (#"{"headers":{"Authorization":["Bearer abc", "def"],"Accept":["a"]}}"#, #"{"headers":{"Authorization":["••••••••", "••••••••"],"Accept":["a"]}}"#),
+    ])
+    func secretsInsideJSONValuesAreMasked(body: String, expected: String) {
+        let request = makeRequest(responseBody: Data(body.utf8)).redacted()
+
+        #expect(request.responseBody.map { String(decoding: $0, as: UTF8.self) } == expected)
+    }
+
+    @Test(arguments: [
+        ("token=abc&page=2&password=hunter2", "token=********&page=2&password=********"),
+        (#"<a href="https://a.com/x?token=abc">Go</a>"#, #"<a href="https://a.com/x?token=********">Go</a>"#),
+    ])
+    func secretsInTextBodiesAreMasked(body: String, expected: String) {
+        let request = makeRequest(requestBody: Data(body.utf8)).redacted()
+
+        #expect(request.requestBody.map { String(decoding: $0, as: UTF8.self) } == expected)
+    }
+
+    @Test func secretsInOtherHeadersAreMasked() {
+        let request = makeRequest(responseHeaders: ["Location": "https://a.com/x?token=abc&page=2"]).redacted()
+
+        #expect(request.responseHeaders == ["Location": "https://a.com/x?token=********&page=2"])
+    }
+
+    @Test func secretsInTheErrorTextAreMasked() {
+        var request = makeRequest()
+        request.error = CapturedError(
+            domain: NSURLErrorDomain,
+            code: -1001,
+            debugDescription: "UserInfo={NSErrorFailingURLKey=https://a.com/x?token=abc, _kCFStreamErrorCodeKey=8}"
+        )
+
+        #expect(request.redacted().error?.debugDescription
+            == "UserInfo={NSErrorFailingURLKey=https://a.com/x?token=******** _kCFStreamErrorCodeKey=8}")
+    }
+
     @Test(arguments: [
         #"{"type":"token","note":"a \"password\": b","session":{"id":"s1"}}"#,
-        "token=abc&password=hunter2",
+        #"{"sum":"a = b","formula":"key == value","escaped":"\/ \u00e9"}"#,
+        "let key = 1; monkey=2",
         #"{"token":"not closed}"#,
     ])
     func otherBodiesStayAsSent(body: String) {

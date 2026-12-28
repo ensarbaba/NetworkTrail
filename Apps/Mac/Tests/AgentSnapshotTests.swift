@@ -38,7 +38,7 @@ struct AgentSnapshotTests {
     }
 
     @Test func secretsAreMaskedInEachAnswer() {
-        var secret = request(url: "https://a.com/x?token=S3CRET", response: #"{"password":"S3CRET"}"#)
+        var secret = request(url: "https://a.com/x?token=S3CRET", response: #"{"password":"S3CRET","url":"https://a.com/x?token=S3CRET"}"#)
         secret.requestHeaders = ["Authorization": "Bearer S3CRET"]
         secret.statusCode = nil
         secret.error = CapturedError(
