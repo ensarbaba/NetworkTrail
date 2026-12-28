@@ -37,9 +37,32 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 self?.updateActivationPolicy()
             }
         }
+        // `updateActivationPolicy()` does nothing while NetworkTrail is hidden (⌘H), so it runs again after that.
+        NotificationCenter.default.addObserver(
+            forName: NSApplication.didUnhideNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor in
+                self?.updateActivationPolicy()
+            }
+        }
+        // The user works in the request window, so the Dock icon must show, whatever hid it before.
+        NotificationCenter.default.addObserver(
+            forName: NSWindow.didBecomeKeyNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] notification in
+            guard let window = notification.object as? NSWindow else { return }
+            MainActor.assumeIsolated {
+                if MainWindow.isRequestWindow(window) {
+                    self?.requestWindowDidAppear()
+                }
+            }
+        }
     }
 
-    /// Called when a request window appears. Closes a window that macOS restores at a login start.
+    /// Called when a request window appears or becomes the key window. Closes a window that macOS restores at a login start.
     /// A window that the user opens stays: `MainWindow.show(using:)` sets the Dock icon before it opens one.
     func requestWindowDidAppear() {
         guard closesRestoredWindows, NSApp.activationPolicy() == .accessory else {
@@ -64,6 +87,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// No Dock icon while the menu bar item shows and no request window is open.
     /// With the menu bar item off, the Dock icon always shows: else nothing could open NetworkTrail.
     func updateActivationPolicy() {
+        // While NetworkTrail is hidden, an open window looks closed.
+        guard !NSApp.isHidden else { return }
         let runsInMenuBarOnly = MenuBarItemSetting.isShown && MainWindow.openRequestWindow == nil
         let policy: NSApplication.ActivationPolicy = runsInMenuBarOnly ? .accessory : .regular
         if NSApp.activationPolicy() != policy {
