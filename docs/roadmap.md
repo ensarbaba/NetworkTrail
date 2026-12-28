@@ -17,10 +17,7 @@ NetworkTrail is a work in progress. This file shows the plan. The plan can chang
 - Copy Request and Response: a request and its response as text
 - A Hosts filter that hides the requests to the hosts that you select
 - An optional menu bar item, and a start when you log in
-
-## Next, for the first release
-
-1. A local MCP server, so that AI coding agents can read the captured requests
+- A local MCP server, so that AI coding agents can read the captured requests
 
 ## Later
 

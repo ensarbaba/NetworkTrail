@@ -27,6 +27,7 @@ body:
       options:
         - Mac app
         - My iOS app in the Simulator (with the NetworkTrail snippet)
+        - AI agents (MCP server)
         - Setup or build
         - Not sure
     validations:

@@ -14,16 +14,18 @@ NetworkTrail is a Mac app. It shows the `URLSession` traffic of a Debug iOS app 
 - A line in the table shows where an app started again.
 - An inspector for each request: URL, query parameters, headers, and bodies. JSON bodies have colors, and image bodies show as images.
 - Copy URL, Copy as cURL, and Copy Request and Response
+- Masks for secret values, for example tokens and passwords. Click **Show Secrets** to see the values.
 - Filters for failed, slow, and duplicate requests. You can change the limits for slow and duplicate requests.
 - A Hosts filter that hides the requests to the hosts that you select
 - Search, Pause, and Clear for one app or for all apps
 - One sidebar row for each app in each Simulator. An app stays in the list after it disconnects.
+- An MCP server, so that AI agents such as Claude Code, Codex, and Cursor can read the captured requests. It is off by default.
 - An optional menu bar item. With the menu bar item, NetworkTrail can also start when you log in.
 
 ## Requirements
 
 - macOS 15 or later
-- Xcode 26 or later
+- Xcode 26.2 or later
 - iOS 17 or later, in the Simulator or on an iPhone
 
 ## Build the Mac app
@@ -59,7 +61,7 @@ The repository contains a sample iOS app, DemoApp. DemoApp contains the snippet.
 
 1. Select the scheme **DemoApp** and an iOS Simulator.
 2. Run DemoApp.
-3. Tap **Run all**, or tap one call: GET, POST JSON, a 418, a duplicate, a slow call, a 404, a 500, a bad host, or an image.
+3. Tap **Run all**, or tap one call: GET, POST JSON, a 418, a duplicate, a slow call, a 404, a 500, a bad host, an image, or a call with secrets.
 
 The requests show in NetworkTrail. Each row in DemoApp shows the last result of its call.
 
@@ -77,12 +79,49 @@ An app on an iPhone finds the Mac app through Bonjour (`_networktrail._tcp`). Bo
 
 The snippet operates only in the Simulator. For an iPhone, turn on the setting and add the Swift package to your app:
 
-1. In NetworkTrail, open **NetworkTrail > Settings…** and turn on **Receive requests from iPhones**. When macOS asks for access to the local network, allow it.
+1. In NetworkTrail, open **NetworkTrail > Settings…** and turn on **Receive requests from iPhones**. When macOS asks for access to the local network, allow it. If the macOS firewall is on, it also asks about incoming connections. Click **Allow**.
 2. Add this repository as a Swift package, and add its product `NetworkTrailSDK` to your app target.
 3. Import `NetworkTrailSDK`, and call `NetworkTrail.start()` in the launch code of your app. Put both inside `#if DEBUG`.
 4. In the `Info.plist` of your app, add `_networktrail._tcp` to `NSBonjourServices`, and add a text for `NSLocalNetworkUsageDescription`.
 5. Connect the iPhone to your Mac, unlock it, and run a Debug build of your app from Xcode.
 6. When iOS asks for access to the local network, allow it.
+
+## AI agents (MCP server)
+
+`NetworkTrail.app` contains an MCP server. Through it, an AI agent on your Mac can read the captured requests. The agent cannot change or clear them.
+
+1. In NetworkTrail, open **NetworkTrail > Settings…** and turn on **Enable MCP Server**.
+2. Click the button for your client, and paste the text:
+
+   | Client | Button | Paste into |
+   |---|---|---|
+   | Claude Code | **Copy Command** | Terminal |
+   | Codex | **Copy Command** | Terminal |
+   | Cursor | **Copy JSON** | `~/.cursor/mcp.json` |
+   | Other clients | **Copy JSON** (Manual) | The MCP settings of the client |
+
+   If the JSON file already contains other servers, do not replace the file. Add only the `networktrail` entry to `mcpServers`.
+3. Start a new session in the client.
+4. Ask a question, for example: "Which requests failed in my app, and why?"
+
+Keep NetworkTrail open while the agent reads the requests.
+
+The agent has three tools:
+
+| Tool | Result |
+|---|---|
+| `list_apps` | The captured apps, with their device and number of requests |
+| `list_requests` | The requests, newest first. The agent can filter them by app, URL text, status, failed, and slow. |
+| `get_request` | One request and its response: headers, bodies, and error |
+
+### What the agent can see
+
+CAUTION: The agent can send the data that it reads to its AI provider. Turn on the MCP server only if you accept this.
+
+- NetworkTrail finds a secret by its name, for example `Authorization`, `access_token`, or `password`. The agent always gets a mask for these values, also while **Show Secrets** is on.
+- NetworkTrail does not mask other data, for example names, email addresses, IP addresses, or a token in a field with a different name.
+- The agent does not get the requests to the hosts that you hide. It gets only their number.
+- While NetworkTrail is paused, the agent does not get new requests. It gets them after you click **Resume**.
 
 ## Limits
 
@@ -92,6 +131,7 @@ The snippet operates only in the Simulator. For an iPhone, turn on the setting a
 - Only one copy of NetworkTrail can receive traffic at a time. The other copies show an error.
 - NetworkTrail uses port 43000. If another program uses this port, NetworkTrail shows an error. Quit that program, and then click **Retry**.
 - NetworkTrail keeps the newest 10,000 requests and up to 500 MB of bodies. It removes older requests from the table.
+- An AI agent gets only the first 16 KB of each body, and no images or binary data.
 - If your app also contains Pulse, your app can stop with an error.
 
 ## Report a bug or a crash
@@ -111,4 +151,4 @@ Refer to [docs/roadmap.md](docs/roadmap.md).
 
 ## License
 
-NetworkTrail uses the MIT License. Refer to [LICENSE](LICENSE). NetworkTrail contains code from Pulse, which also uses the MIT License. Refer to [NOTICE](NOTICE).
+NetworkTrail uses the MIT License. Refer to [LICENSE](LICENSE). NetworkTrail contains code from Pulse, which also uses the MIT License. The MCP server contains the MCP Swift SDK, which uses the Apache License 2.0 and the MIT License. Refer to [NOTICE](NOTICE).
