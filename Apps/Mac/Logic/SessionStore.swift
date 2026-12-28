@@ -81,7 +81,7 @@ final class SessionStore {
             server?.setReceivesFromIPhones(receivesFromIPhones)
         }
     }
-    /// True while AI agents can read the requests through `networktrail-mcp`. Off by default, because the agent's
+    /// True while AI agents can read the requests through `mcp-server`. Off by default, because the agent's
     /// provider gets the data. Saved on each change.
     var allowsAgents = UserDefaults.standard.bool(forKey: "agents.allowsAgents") {
         didSet {

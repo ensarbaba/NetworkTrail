@@ -7,7 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		E1F2A30000000003 /* networktrail-mcp in Embed Helper */ = {isa = PBXBuildFile; fileRef = E1F2A30000000021 /* networktrail-mcp */; settings = {ATTRIBUTES = (CodeSignOnCopy, ); }; };
+		E1F2A30000000003 /* mcp-server in Embed Helper */ = {isa = PBXBuildFile; fileRef = E1F2A30000000021 /* mcp-server */; settings = {ATTRIBUTES = (CodeSignOnCopy, ); }; };
 		E1F2A30000000004 /* MCP in Frameworks */ = {isa = PBXBuildFile; productRef = E1F2A30000000094 /* MCP */; };
 		E1F2A30000000005 /* Pulse in Frameworks */ = {isa = PBXBuildFile; productRef = E1F2A30000000096 /* Pulse */; };
 		E1F2A30000000008 /* Pulse in Frameworks */ = {isa = PBXBuildFile; productRef = E1F2A30000000099 /* Pulse */; };
@@ -21,7 +21,7 @@
 			containerPortal = E1F2A30000000070 /* Project object */;
 			proxyType = 1;
 			remoteGlobalIDString = E1F2A30000000051;
-			remoteInfo = "networktrail-mcp";
+			remoteInfo = "mcp-server";
 		};
 /* End PBXContainerItemProxy section */
 
@@ -32,7 +32,7 @@
 			dstPath = Contents/Helpers;
 			dstSubfolderSpec = 1;
 			files = (
-				E1F2A30000000003 /* networktrail-mcp in Embed Helper */,
+				E1F2A30000000003 /* mcp-server in Embed Helper */,
 			);
 			name = "Embed Helper";
 			runOnlyForDeploymentPostprocessing = 0;
@@ -43,7 +43,7 @@
 		E1F2A30000000013 /* Shared.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = Shared.xcconfig; path = ../../Config/Shared.xcconfig; sourceTree = SOURCE_ROOT; };
 		E1F2A30000000014 /* embed-simulator-framework.sh */ = {isa = PBXFileReference; lastKnownFileType = text.script.sh; name = "embed-simulator-framework.sh"; path = "Scripts/embed-simulator-framework.sh"; sourceTree = SOURCE_ROOT; };
 		E1F2A30000000020 /* NetworkTrail.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = NetworkTrail.app; sourceTree = BUILT_PRODUCTS_DIR; };
-		E1F2A30000000021 /* networktrail-mcp */ = {isa = PBXFileReference; explicitFileType = "compiled.mach-o.executable"; includeInIndex = 0; path = "networktrail-mcp"; sourceTree = BUILT_PRODUCTS_DIR; };
+		E1F2A30000000021 /* mcp-server */ = {isa = PBXFileReference; explicitFileType = "compiled.mach-o.executable"; includeInIndex = 0; path = "mcp-server"; sourceTree = BUILT_PRODUCTS_DIR; };
 		E1F2A30000000022 /* NetworkTrailMacTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = NetworkTrailMacTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		E1F2A30000000023 /* NetworkTrailSimulator.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = NetworkTrailSimulator.framework; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
@@ -54,9 +54,9 @@
 			path = Sources;
 			sourceTree = "<group>";
 		};
-		E1F2A30000000043 /* networktrail-mcp */ = {
+		E1F2A30000000043 /* mcp-server */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
-			path = "networktrail-mcp";
+			path = "mcp-server";
 			sourceTree = "<group>";
 		};
 		E1F2A30000000044 /* Logic */ = {
@@ -132,7 +132,7 @@
 				E1F2A30000000046 /* Shared */,
 				E1F2A30000000047 /* Protocol */,
 				E1F2A30000000045 /* Tests */,
-				E1F2A30000000043 /* networktrail-mcp */,
+				E1F2A30000000043 /* mcp-server */,
 				E1F2A30000000048 /* Simulator */,
 				E1F2A30000000014 /* embed-simulator-framework.sh */,
 				E1F2A30000000013 /* Shared.xcconfig */,
@@ -144,7 +144,7 @@
 			isa = PBXGroup;
 			children = (
 				E1F2A30000000020 /* NetworkTrail.app */,
-				E1F2A30000000021 /* networktrail-mcp */,
+				E1F2A30000000021 /* mcp-server */,
 				E1F2A30000000022 /* NetworkTrailMacTests.xctest */,
 				E1F2A30000000023 /* NetworkTrailSimulator.framework */,
 			);
@@ -183,9 +183,9 @@
 			productReference = E1F2A30000000020 /* NetworkTrail.app */;
 			productType = "com.apple.product-type.application";
 		};
-		E1F2A30000000051 /* networktrail-mcp */ = {
+		E1F2A30000000051 /* mcp-server */ = {
 			isa = PBXNativeTarget;
-			buildConfigurationList = E1F2A30000000065 /* Build configuration list for PBXNativeTarget "networktrail-mcp" */;
+			buildConfigurationList = E1F2A30000000065 /* Build configuration list for PBXNativeTarget "mcp-server" */;
 			buildPhases = (
 				E1F2A30000000036 /* Sources */,
 				E1F2A30000000035 /* Frameworks */,
@@ -195,15 +195,15 @@
 			dependencies = (
 			);
 			fileSystemSynchronizedGroups = (
-				E1F2A30000000043 /* networktrail-mcp */,
+				E1F2A30000000043 /* mcp-server */,
 				E1F2A30000000046 /* Shared */,
 			);
-			name = "networktrail-mcp";
+			name = "mcp-server";
 			packageProductDependencies = (
 				E1F2A30000000094 /* MCP */,
 			);
-			productName = "networktrail-mcp";
-			productReference = E1F2A30000000021 /* networktrail-mcp */;
+			productName = "mcp-server";
+			productReference = E1F2A30000000021 /* mcp-server */;
 			productType = "com.apple.product-type.tool";
 		};
 		E1F2A30000000052 /* NetworkTrailMacTests */ = {
@@ -284,7 +284,7 @@
 			projectRoot = "";
 			targets = (
 				E1F2A30000000050 /* NetworkTrailMac */,
-				E1F2A30000000051 /* networktrail-mcp */,
+				E1F2A30000000051 /* mcp-server */,
 				E1F2A30000000052 /* NetworkTrailMacTests */,
 				E1F2A30000000053 /* NetworkTrailSimulator */,
 			);
@@ -357,7 +357,7 @@
 /* Begin PBXTargetDependency section */
 		E1F2A30000000039 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
-			target = E1F2A30000000051 /* networktrail-mcp */;
+			target = E1F2A30000000051 /* mcp-server */;
 			targetProxy = E1F2A30000000038 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
@@ -418,8 +418,8 @@
 				CODE_SIGN_STYLE = Automatic;
 				ENABLE_HARDENED_RUNTIME = YES;
 				PRODUCT_BUNDLE_IDENTIFIER = io.github.ensarbaba.NetworkTrail.mcp;
-				PRODUCT_MODULE_NAME = NetworkTrailMCP;
-				PRODUCT_NAME = "networktrail-mcp";
+				PRODUCT_MODULE_NAME = MCPServer;
+				PRODUCT_NAME = "mcp-server";
 				SKIP_INSTALL = YES;
 				SWIFT_VERSION = 5.0;
 			};
@@ -432,8 +432,8 @@
 				CODE_SIGN_STYLE = Automatic;
 				ENABLE_HARDENED_RUNTIME = YES;
 				PRODUCT_BUNDLE_IDENTIFIER = io.github.ensarbaba.NetworkTrail.mcp;
-				PRODUCT_MODULE_NAME = NetworkTrailMCP;
-				PRODUCT_NAME = "networktrail-mcp";
+				PRODUCT_MODULE_NAME = MCPServer;
+				PRODUCT_NAME = "mcp-server";
 				SKIP_INSTALL = YES;
 				SWIFT_VERSION = 5.0;
 			};
@@ -545,7 +545,7 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
-		E1F2A30000000065 /* Build configuration list for PBXNativeTarget "networktrail-mcp" */ = {
+		E1F2A30000000065 /* Build configuration list for PBXNativeTarget "mcp-server" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				E1F2A30000000063 /* Debug */,

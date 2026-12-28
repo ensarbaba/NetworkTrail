@@ -6,7 +6,7 @@ struct AgentSettingsSection: View {
 
     /// The MCP server inside this copy of NetworkTrail. The AI client starts it.
     private static let serverPath = Bundle.main.bundleURL
-        .appending(path: "Contents/Helpers/networktrail-mcp").path(percentEncoded: false)
+        .appending(path: "Contents/Helpers/mcp-server").path(percentEncoded: false)
     private static let json = """
         {
           "mcpServers": {

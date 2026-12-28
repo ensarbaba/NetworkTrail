@@ -1,7 +1,7 @@
 import Foundation
 import Network
 
-/// Where the Mac app and `networktrail-mcp` meet: a Unix domain socket that only this macOS user can open.
+/// Where the Mac app and `mcp-server` meet: a Unix domain socket that only this macOS user can open.
 enum AgentSocket {
     static let path = URL.applicationSupportDirectory
         .appending(path: "NetworkTrail/agent.sock").path(percentEncoded: false)

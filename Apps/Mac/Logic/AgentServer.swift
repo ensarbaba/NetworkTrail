@@ -1,13 +1,13 @@
 import Foundation
 import Network
 
-/// Answers the queries of `networktrail-mcp` on a Unix domain socket.
+/// Answers the queries of `mcp-server` on a Unix domain socket.
 ///
 /// Only programs of this macOS user can connect: the folder has mode 0700 and the socket 0600.
 /// Start it only in the copy of NetworkTrail that holds the listener: `start()` replaces the socket file.
 @MainActor
 final class AgentServer {
-    /// A query is a short line of JSON. A longer one is not from `networktrail-mcp`.
+    /// A query is a short line of JSON. A longer one is not from `mcp-server`.
     nonisolated private static let maxQueryBytes = 65_536
 
     private let path: String

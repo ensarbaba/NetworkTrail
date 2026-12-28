@@ -4,7 +4,7 @@ import MCP
 /// The MCP server that an AI client starts. It holds no requests: each tool call goes to the NetworkTrail app
 /// through a Unix domain socket. Only MCP messages may go to stdout, so do not use `print`.
 @main
-struct NetworkTrailMCP {
+struct MCPServer {
     static func main() async throws {
         let server = Server(name: "networktrail", version: "1.0.0")
 

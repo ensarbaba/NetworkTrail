@@ -1,6 +1,6 @@
 import Foundation
 
-/// One tool call of an AI agent, as `networktrail-mcp` sends it to the Mac app.
+/// One tool call of an AI agent, as `mcp-server` sends it to the Mac app.
 struct AgentQuery: Codable, Equatable, Sendable {
     /// The raw value is the MCP tool name.
     enum Tool: String, Codable, CaseIterable, Sendable {
