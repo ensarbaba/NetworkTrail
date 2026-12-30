@@ -15,7 +15,8 @@ struct HelloContractTests {
             ),
             appInfo: .init(bundleIdentifier: "com.example.Demo", name: "Demo", version: "1.0", build: "1"),
             launchedAt: Date(timeIntervalSince1970: 1_000),
-            processID: 4242
+            processID: 4242,
+            sourceFile: "/Demo/App.swift"
         )
         let created = LoggerStore.Event.networkTaskCreated(.init(
             taskId: UUID(), taskType: .dataTask, createdAt: Date(),
@@ -29,7 +30,7 @@ struct HelloContractTests {
             connection: NWConnection(host: "127.0.0.1", port: 9, using: .tcp),
             verify: { claim in
                 claims.append(claim)
-                return VerifiedApp(id: claim.appID, deviceName: claim.deviceName)
+                return claim.deviceName
             }
         ) { event in
             if case .inspector(let event) = event {
@@ -52,10 +53,9 @@ struct HelloContractTests {
         #expect(client.appName == "Demo")
         #expect(client.bundleIdentifier == "com.example.Demo")
         #expect(client.systemVersion == "27.0")
-        // The Mac checks the process that the hello names, and the address that the connection comes from.
+        // The Mac checks the process or the source file that the hello names.
         #expect(claims == [ClientClaim(
-            processID: 4242, bundleIdentifier: "com.example.Demo", appID: "com.example.Demo|SIM-A", deviceName: "iPhone 17",
-            peer: .hostPort(host: "127.0.0.1", port: 9)
+            processID: 4242, bundleIdentifier: "com.example.Demo", deviceName: "iPhone 17", sourceFile: "/Demo/App.swift"
         )])
         // `launchedAt` is not in the Pulse hello. The Mac needs it to tell a relaunch from a new connection.
         #expect(request.clientLaunchedAt == Date(timeIntervalSince1970: 1_000))

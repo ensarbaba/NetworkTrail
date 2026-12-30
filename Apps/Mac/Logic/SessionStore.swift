@@ -74,13 +74,6 @@ final class SessionStore {
             rebuildLists()
         }
     }
-    /// True while iPhones can find this Mac through Bonjour. Saved on each change.
-    var receivesFromIPhones = UserDefaults.standard.bool(forKey: "listener.receivesFromIPhones") {
-        didSet {
-            UserDefaults.standard.set(receivesFromIPhones, forKey: "listener.receivesFromIPhones")
-            server?.setReceivesFromIPhones(receivesFromIPhones)
-        }
-    }
     /// True while AI agents can read the requests through `mcp-server`. Off by default, because the agent's
     /// provider gets the data. Saved on each change.
     var allowsAgents = UserDefaults.standard.bool(forKey: "agents.allowsAgents") {
@@ -95,6 +88,8 @@ final class SessionStore {
     var showsSecrets = false
     /// Why the listener cannot accept connections, and when. Nil while it works.
     var listenerFailure: ListenerFailure?
+    /// True while macOS does not let NetworkTrail find iPhones on the local network.
+    private(set) var isLocalNetworkDenied = false
     /// True while the Setup Snippet sheet shows. The button in the bottom bar and the File menu set it.
     var isShowingSetupSnippet = false
     /// True while the request inspector shows. The toolbar button and the View menu toggle it;
@@ -120,9 +115,18 @@ final class SessionStore {
             self?.handle(event)
         }
         self.server = server
-        server.setReceivesFromIPhones(receivesFromIPhones)
+        server.looksForIPhones = UserDefaults.standard.bool(forKey: Self.looksForIPhonesKey)
         server.start()
     }
+
+    /// Find iPhone apps on the local network, now and after each start of NetworkTrail. The first call makes macOS
+    /// ask for the local network.
+    func lookForIPhones() {
+        UserDefaults.standard.set(true, forKey: Self.looksForIPhonesKey)
+        server?.looksForIPhones = true
+    }
+
+    private static let looksForIPhonesKey = "iPhone.looksForIPhones"
 
     /// Replace the failed listener with a new one, for example after the app that held the port quit.
     func retryListening() {
@@ -171,6 +175,8 @@ final class SessionStore {
             updateAgentServer()
         case .listenerFailed(let message):
             listenerFailure = ListenerFailure(reason: message, date: .now)
+        case .localNetworkAccessChanged(let isDenied):
+            isLocalNetworkDenied = isDenied
         case .clientConnected(let client):
             clients.removeAll { $0.id == client.id }
             clients.insert(client, at: 0)

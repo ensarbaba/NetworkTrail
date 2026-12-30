@@ -2,8 +2,9 @@ import Foundation
 
 /// A phone or Simulator that connected to the Mac inspector.
 struct CapturedClient: Identifiable, Hashable, Sendable {
-    /// `<bundle ID>|<device ID>`, the same in every launch (`VerifiedApp`).
+    /// `<bundle ID>|<device ID>`, the same in every launch (`ClientHello.appID` in the SDK).
     let id: String
+    /// The type and the name, for example `iPhone · My iPhone` or `Simulator · iPhone 18 Pro`.
     var deviceName: String
     var appName: String
     var bundleIdentifier: String
@@ -176,4 +177,6 @@ enum SessionEvent: Sendable {
     case listenerFailed(String)
     /// The listener accepts connections.
     case listenerReady
+    /// The user or macOS changed whether NetworkTrail can find iPhones on the local network.
+    case localNetworkAccessChanged(isDenied: Bool)
 }

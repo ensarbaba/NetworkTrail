@@ -41,14 +41,6 @@ struct SettingsView: View {
                 }
             }
             .padding(.leading, 20)
-            VStack(alignment: .leading, spacing: 4) {
-                Toggle("Receive requests from iPhones", isOn: Bindable(store).receivesFromIPhones)
-                Text("macOS asks for access to your local network. If you did not allow it, turn on NetworkTrail in System Settings > Privacy & Security > Local Network.")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.leading, 20)
-            }
             AgentSettingsSection()
         }
         .padding(20)

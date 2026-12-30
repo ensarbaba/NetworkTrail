@@ -1,12 +1,19 @@
 import SwiftUI
 
 /// The main area of the window: the red listener failure bar with Retry, the yellow Paused bar with Resume,
-/// the health filter bar (when the scope has requests), the first-run screen (until an app connects),
+/// the health filter bar (when the scope has requests), the first-run screen (`showsFirstRun`),
 /// the request table or an empty state ("No requests yet", or "No results" with Show All Requests),
 /// and a bottom bar with the Setup Snippet button.
 /// The bottom bar stays visible when the sidebar is hidden.
 struct RequestPane: View {
     @Environment(SessionStore.self) private var store
+    @State private var firstRunTarget = SetupTarget.simulator
+
+    /// The iPhone steps stay when a Simulator app connects: the user still needs them.
+    /// Done, or a selection in the sidebar, closes them.
+    private var showsFirstRun: Bool {
+        store.clients.isEmpty || firstRunTarget == .iPhone
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -49,8 +56,8 @@ struct RequestPane: View {
                 .background(.yellow.opacity(0.18))
             }
 
-            if store.clients.isEmpty {
-                FirstRunView()
+            if showsFirstRun {
+                FirstRunView(target: $firstRunTarget)
             } else if store.scopedRequests.isEmpty {
                 ContentUnavailableView("No requests yet", systemImage: "network", description: Text(noRequestsText))
                     .frame(maxHeight: .infinity)
@@ -81,7 +88,7 @@ struct RequestPane: View {
                     store.isShowingSetupSnippet = true
                 }
                 .controlSize(.small)
-                .help("Show the snippet that adds NetworkTrail to an iOS app")
+                .help("Show how to add NetworkTrail to an iOS app")
                 Spacer()
                 // The credit for Pulse, which records the traffic in the framework that the snippet loads:
                 // small and at the end of the bar. The Pulse license is in Credits.rtf (About NetworkTrail).
@@ -95,6 +102,9 @@ struct RequestPane: View {
             .background(.bar)
         }
         .frame(minWidth: Self.minWidth)
+        .onChange(of: store.scope) {
+            firstRunTarget = .simulator
+        }
     }
 
     /// The narrowest width of the pane. The inspector handle stops before the pane becomes narrower.
@@ -105,11 +115,11 @@ struct RequestPane: View {
         if case .app(let id) = store.scope, let client = store.client(id: id) {
             return client.isConnected
                 ? "Trigger HTTP calls in \(client.appName)."
-                : "\(client.appName) is not connected. Run it in the Simulator."
+                : "\(client.appName) is not connected. Run it again."
         }
         let connectedClients = store.clients.filter(\.isConnected)
         switch connectedClients.count {
-        case 0: return "No app is connected. Run an app with the snippet in the Simulator."
+        case 0: return "No app is connected. Run an app that has the NetworkTrail setup."
         case 1: return "Trigger HTTP calls in \(connectedClients[0].appName)."
         default: return "Trigger HTTP calls in a connected app."
         }

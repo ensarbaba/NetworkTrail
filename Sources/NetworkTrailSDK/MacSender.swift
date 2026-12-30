@@ -6,9 +6,8 @@ import Pulse
 
 /// Sends captured `URLSession` events to the NetworkTrail Mac app.
 ///
-/// A Simulator app connects to `127.0.0.1`, which is the Mac. An iPhone app says hello to every NetworkTrail
-/// that Bonjour finds on the network, and keeps the first Mac that answers. Only the Mac that runs this app's
-/// Simulator or is connected to this iPhone answers (`ClientVerifier` on the Mac).
+/// A Simulator app connects to `127.0.0.1`, which is the Mac. An iPhone app publishes a Bonjour service, and each
+/// NetworkTrail on the network connects to it. Only the Mac that built the app answers the hello.
 /// Packets use the Pulse `RemoteLogger` format, so the Mac reads them the same way.
 /// `NetworkTrail` owns the task that calls `run()`, and cancels that task to stop.
 actor MacSender {
@@ -21,23 +20,33 @@ actor MacSender {
     /// Queue for the `NWConnection` callbacks. The callbacks only feed async streams.
     private static let networkQueue = DispatchQueue(label: "NetworkTrail.MacSender")
 
+    private let hello: ClientHello
     /// Set only while the connection is ready.
     private var connection: NWConnection?
     private var pendingPackets: [Data] = []
     private var pendingBytes = 0
 
-    /// Forward `LoggerStore.shared` network events and keep the connection open, until the task is cancelled.
-    func run() async {
-        async let forwarding: Void = forwardEvents()
+    init(hello: ClientHello) {
+        self.hello = hello
+    }
+
+    /// The events of `store` from now on. They wait in the stream until `run(_:)` reads them, so a request that
+    /// the app sends directly after `NetworkTrail.start()` is not lost.
+    static func events(of store: LoggerStore) -> AsyncStream<LoggerStore.Event> {
+        AsyncStream(bufferingPolicy: .bufferingNewest(maxBufferedEvents)) { continuation in
+            let subscription = store.events.sink { continuation.yield($0) }
+            continuation.onTermination = { _ in subscription.cancel() }
+        }
+    }
+
+    /// Forward the network events and keep the connection open, until the task is cancelled.
+    func run(_ events: AsyncStream<LoggerStore.Event>) async {
+        async let forwarding: Void = forward(events)
         async let connecting: Void = keepConnected()
         _ = await (forwarding, connecting)
     }
 
-    /// `LoggerStore.events` is a Combine subject. The buffer keeps the newest events while the sender is busy.
-    private func forwardEvents() async {
-        let events = LoggerStore.shared.events
-            .buffer(size: Self.maxBufferedEvents, prefetch: .keepFull, whenFull: .dropOldest)
-            .values
+    private func forward(_ events: AsyncStream<LoggerStore.Event>) async {
         for await event in events {
             if let packet = event.packet {
                 send(packet)
@@ -45,40 +54,38 @@ actor MacSender {
         }
     }
 
-    /// Find the Macs, say hello to each until one answers, then send the waiting packets and wait until the
-    /// connection closes. Then repeat.
+    /// Connect to the Mac and use the connection until it closes. Then repeat.
     private func keepConnected() async {
         while !Task.isCancelled {
-            for endpoint in await Self.macEndpoints() {
-                guard !Task.isCancelled,
-                      let candidate = await NWConnection.open(to: endpoint, queue: Self.networkQueue) else { continue }
-                candidate.send(content: ClientHello.current().packet, completion: .contentProcessed { _ in })
-                // A Mac that does not see this process closes the connection without an answer.
-                guard await candidate.receiveServerHello() else {
-                    candidate.cancel()
-                    continue
-                }
-                connection = candidate
-                let packets = pendingPackets
-                pendingPackets.removeAll()
-                pendingBytes = 0
-                packets.forEach(send)
-                await candidate.waitUntilClosed()
-                connection = nil
-                candidate.cancel()
-                break
+            #if targetEnvironment(simulator)
+            let mac = NWEndpoint.hostPort(
+                host: .init(NetworkTrailService.host), port: .init(rawValue: NetworkTrailService.port)!
+            )
+            if let connection = await NWConnection.open(to: mac, queue: Self.networkQueue) {
+                await use(connection)
             }
+            #else
+            for await connection in NWListener.connectionsFromMacs(queue: Self.networkQueue)
+            where await connection.becomesReady(queue: Self.networkQueue) {
+                await use(connection)
+            }
+            #endif
             try? await Task.sleep(for: Self.retryDelay)
         }
     }
 
-    /// The Macs to say hello to: this Mac for a Simulator app, each Mac that Bonjour finds for an iPhone app.
-    private static func macEndpoints() async -> [NWEndpoint] {
-        #if targetEnvironment(simulator)
-        [.hostPort(host: .init(NetworkTrailService.host), port: .init(rawValue: NetworkTrailService.port)!)]
-        #else
-        await NWBrowser.networkTrailServices(queue: networkQueue)
-        #endif
+    /// Say hello. When the Mac answers, send the waiting packets and wait until the connection closes.
+    private func use(_ candidate: NWConnection) async {
+        defer { candidate.cancel() }
+        candidate.send(content: hello.packet, completion: .contentProcessed { _ in })
+        guard await candidate.receiveServerHello() else { return }
+        connection = candidate
+        let packets = pendingPackets
+        pendingPackets.removeAll()
+        pendingBytes = 0
+        packets.forEach(send)
+        await candidate.waitUntilClosed()
+        connection = nil
     }
 
     private func send(_ packet: Data) {

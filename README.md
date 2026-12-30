@@ -73,18 +73,27 @@ Pulse also saves the traffic on disk, in the data container of your app: `Librar
 
 An app in the iOS Simulator runs on your Mac. For that app, the address `127.0.0.1` is the Mac. Other computers cannot connect to this address.
 
-An app on an iPhone finds the Mac app through Bonjour (`_networktrail._tcp`). Bonjour shows each NetworkTrail on your network that receives requests from iPhones. The app says hello to each of them, but only your Mac answers: it checks that the app runs on an iPhone that is connected to it (`xcrun devicectl`). The app sends no request before that answer, so a colleague's NetworkTrail gets no traffic.
+An app on an iPhone publishes the Bonjour service `_networktrail._tcp`. NetworkTrail finds it on the local network and connects to it, over Wi-Fi or a cable. Xcode is not necessary for this.
+
+A NetworkTrail on the Mac of a colleague can find the same app. The app first sends its name and the path of the source file that calls `NetworkTrail.start()`. Only a Mac that has this file answers, and only then does the app send its requests.
+
+CAUTION: The connection to an iPhone has no encryption. A person on the same network who records the traffic or imitates NetworkTrail can read the requests. Use a network that you trust, or a cable with Wi-Fi off.
 
 ## iPhone (physical device)
 
-The snippet operates only in the Simulator. For an iPhone, turn on the setting and add the Swift package to your app:
+The snippet operates only in the Simulator. For an iPhone, add the Swift package to your app:
 
-1. In NetworkTrail, open **NetworkTrail > Settings…** and turn on **Receive requests from iPhones**. When macOS asks for access to the local network, allow it. If the macOS firewall is on, it also asks about incoming connections. Click **Allow**.
-2. Add this repository as a Swift package, and add its product `NetworkTrailSDK` to your app target.
-3. Import `NetworkTrailSDK`, and call `NetworkTrail.start()` in the launch code of your app. Put both inside `#if DEBUG`.
-4. In the `Info.plist` of your app, add `_networktrail._tcp` to `NSBonjourServices`, and add a text for `NSLocalNetworkUsageDescription`.
-5. Connect the iPhone to your Mac, unlock it, and run a Debug build of your app from Xcode.
-6. When iOS asks for access to the local network, allow it.
+1. In NetworkTrail, click **Setup Snippet** and select **iPhone**. NetworkTrail shows these steps and has a copy button for each text.
+2. In Xcode, add this repository as a Swift package (**Copy URL**), and add its product `NetworkTrailSDK` to your app target.
+3. Add the import and the start call to the launch code of your app (**Copy Code**). Both are inside `#if DEBUG`.
+4. Add the two entries to the `Info.plist` of your app (**Copy Entries**). iOS lets an app use Bonjour only with them.
+5. Run a Debug build of your app on the iPhone. The Mac and the iPhone must use the same Wi-Fi network, or a cable.
+6. The Mac and the iPhone each ask one time to find devices on local networks. Click **Allow**. The app shows in the sidebar.
+
+If you clicked **Don't Allow**, you can change it:
+
+- On the Mac: **System Settings > Privacy & Security > Local Network**
+- On the iPhone: **Settings > Privacy & Security > Local Network**
 
 ## AI agents (MCP server)
 
@@ -125,7 +134,8 @@ CAUTION: The agent can send the data that it reads to its AI provider. Turn on t
 
 ## Limits
 
-- For an iPhone, the Mac needs Xcode, and the iPhone must be connected to the Mac (cable or wireless) and unlocked.
+- An iPhone app connects only to the Mac that built it. The source files of the app must still be on that Mac.
+- Some company and guest Wi-Fi networks block Bonjour or connections between devices. Then use a cable.
 - NetworkTrail shows only `URLSession` traffic.
 - `NetworkTrail.app` must be in `/Applications`.
 - Only one copy of NetworkTrail can receive traffic at a time. The other copies show an error.

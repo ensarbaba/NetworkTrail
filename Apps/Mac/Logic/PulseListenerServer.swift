@@ -2,11 +2,10 @@ import Foundation
 import Network
 import Pulse
 
-/// Mac-side listener for iOS apps: accept TCP connections, decode Pulse packets, notify the UI.
+/// Mac-side end of the connections to iOS apps: decode Pulse packets, notify the UI.
 ///
-/// Simulator apps connect to `127.0.0.1`, where only programs on this Mac can connect. iPhones find a second
-/// listener through Bonjour; it is off until the user turns it on. `ClientVerifier` lets only apps that this Mac
-/// can see send requests.
+/// Simulator apps connect to `127.0.0.1`, where only programs on this Mac can connect. For iPhone apps, this Mac
+/// opens the connection (`IPhoneFinder`). `ClientVerifier` lets only the apps of this Mac send requests.
 /// The packets use the Pulse `RemoteLogger` format. Inbound bytes go through `PulsePacketCodec.decode`;
 /// hello/ping/resume replies go through `PulsePacketCodec.encode`.
 @MainActor
@@ -16,9 +15,14 @@ final class PulseListenerServer {
 
     /// For Simulator apps, on `127.0.0.1`.
     private var listener: NWListener?
-    /// For iPhones, on a free port that Bonjour publishes. Nil while `receivesFromIPhones` is false.
-    private var iPhoneListener: NWListener?
-    private var receivesFromIPhones = false
+    /// True after the user selected iPhone in the setup window. Then macOS asks for the local network. Thus a
+    /// developer who uses only the Simulator does not get the question.
+    var looksForIPhones = false {
+        didSet { startLookingForIPhones() }
+    }
+    private var iPhoneTask: Task<Void, Never>?
+    /// The iPhone apps with a connection, or with an attempt that runs now.
+    private var connectedIPhoneApps: Set<NWEndpoint> = []
     private var connections: [ObjectIdentifier: ClientConnection] = [:]
     private let onEvent: (@MainActor (SessionEvent) -> Void)?
     /// Held while this copy runs. A second copy cannot take it, so the apps do not split between two copies.
@@ -39,41 +43,54 @@ final class PulseListenerServer {
             onEvent?(.listenerFailed("another copy of NetworkTrail is running"))
             return
         }
-        listener = makeListener(Self.simulatorParameters())
-        updateIPhoneListener()
+        listener = makeListener()
+        startLookingForIPhones()
     }
 
-    /// Publish the Bonjour service for iPhones, or stop it. macOS asks for access to the local network at the
-    /// first publish, so it is off until the user turns it on.
-    func setReceivesFromIPhones(_ isOn: Bool) {
-        receivesFromIPhones = isOn
-        updateIPhoneListener()
+    /// Only the copy of NetworkTrail that has the instance lock connects to iPhones.
+    private func startLookingForIPhones() {
+        guard looksForIPhones, instanceLock >= 0, iPhoneTask == nil else { return }
+        iPhoneTask = Task { [weak self] in await self?.keepConnectingToIPhones() }
     }
 
-    private func updateIPhoneListener() {
-        if !receivesFromIPhones {
-            Self.discard(iPhoneListener)
-            iPhoneListener = nil
-        } else if iPhoneListener == nil, instanceLock >= 0 {
-            iPhoneListener = makeListener(Self.makeParameters(), service: .init(type: NetworkTrailService.type))
+    /// Every two seconds, connect to each iPhone app that has no connection.
+    private func keepConnectingToIPhones() async {
+        let finder = IPhoneFinder { [weak self] isDenied in
+            self?.onEvent?(.localNetworkAccessChanged(isDenied: isDenied))
+        }
+        while !Task.isCancelled {
+            finder.start()
+            for app in finder.apps {
+                connect(to: app, finder: finder)
+            }
+            try? await Task.sleep(for: .seconds(2))
         }
     }
 
-    private func makeListener(_ parameters: NWParameters, service: NWListener.Service? = nil) -> NWListener? {
+    private func connect(to app: NWEndpoint, finder: IPhoneFinder) {
+        guard connectedIPhoneApps.insert(app).inserted else { return }
+        add(NWConnection(to: app, using: NetworkTrailService.parameters())) { claim in
+            guard ClientVerifier.isBuiltOnThisMac(claim) else {
+                Task { @MainActor in finder.ignore(app) }
+                return nil
+            }
+            return "\(claim.deviceName) · \(IPhoneFinder.deviceName(of: app))"
+        }
+    }
+
+    private func makeListener() -> NWListener? {
         do {
-            let listener = try NWListener(using: parameters)
-            listener.service = service
-            let isForIPhones = service != nil
+            let listener = try NWListener(using: Self.simulatorParameters())
             listener.stateUpdateHandler = { [weak self] state in
-                // A ready iPhone listener must not clear the failure of the Simulator listener in the UI.
-                if isForIPhones, case .ready = state { return }
                 Task { @MainActor in
                     self?.handleListenerState(state)
                 }
             }
             listener.newConnectionHandler = { [weak self] connection in
                 Task { @MainActor in
-                    self?.accept(connection)
+                    self?.add(connection) { claim in
+                        ClientVerifier.isSimulatorProcess(claim) ? "Simulator · \(claim.deviceName)" : nil
+                    }
                 }
             }
             listener.start(queue: .main)
@@ -84,21 +101,15 @@ final class PulseListenerServer {
         }
     }
 
-    /// Discard the listeners and start new ones. Use it after a failure: a failed `NWListener` stays failed
+    /// Discard the listener and start a new one. Use it after a failure: a failed `NWListener` stays failed
     /// when the port becomes free again, and the other copy can be gone.
     func restart() {
-        Self.discard(listener)
-        listener = nil
-        Self.discard(iPhoneListener)
-        iPhoneListener = nil
-        start()
-    }
-
-    private static func discard(_ listener: NWListener?) {
         // Without handlers, the `.cancelled` state of the old listener does not reach the UI.
         listener?.stateUpdateHandler = nil
         listener?.newConnectionHandler = nil
         listener?.cancel()
+        listener = nil
+        start()
     }
 
     private func takeInstanceLock() -> Bool {
@@ -115,20 +126,12 @@ final class PulseListenerServer {
 
     /// Bound to `127.0.0.1` and the fixed port, so other computers cannot connect.
     private static func simulatorParameters() -> NWParameters {
-        let parameters = makeParameters()
+        let parameters = NetworkTrailService.parameters()
         parameters.requiredLocalEndpoint = .hostPort(
             host: .init(NetworkTrailService.host), port: .init(rawValue: NetworkTrailService.port)!
         )
         parameters.allowLocalEndpointReuse = true
         return parameters
-    }
-
-    /// Plain TCP on a free port, with keepalive so a dead peer is noticed even when no data flows.
-    private static func makeParameters() -> NWParameters {
-        let tcp = NWProtocolTCP.Options()
-        tcp.enableKeepalive = true
-        tcp.keepaliveIdle = 4
-        return NWParameters(tls: nil, tcp: tcp)
     }
 
     private func handleListenerState(_ state: NWListener.State) {
@@ -151,9 +154,9 @@ final class PulseListenerServer {
         return error.localizedDescription
     }
 
-    /// Wrap one accepted TCP connection as a `ClientConnection` and start reading packets.
-    private func accept(_ nwConnection: NWConnection) {
-        let client = ClientConnection(connection: nwConnection) { [weak self] event in
+    /// Wrap one TCP connection as a `ClientConnection` and start reading packets.
+    private func add(_ nwConnection: NWConnection, verify: @escaping ClientConnection.Verify) {
+        let client = ClientConnection(connection: nwConnection, verify: verify) { [weak self] event in
             // DispatchQueue.main runs the events in order; separate Tasks do not promise an order,
             // and a "completed" event before its "created" event would show the call as running again.
             DispatchQueue.main.async {
@@ -168,6 +171,7 @@ final class PulseListenerServer {
         switch event {
         case .disconnected(let connection):
             connections.removeValue(forKey: ObjectIdentifier(connection))
+            connectedIPhoneApps.remove(connection.endpoint)
         case .inspector(let inspectorEvent):
             onEvent?(inspectorEvent)
         }
@@ -181,7 +185,7 @@ final class PulseListenerServer {
 /// Reads: `PulsePacketCodec.decode` until a full packet is in the buffer.
 /// Writes: `PulsePacketCodec.encode` then `NWConnection.send`.
 /// Progress packets (`storeEventNetworkTaskProgressUpdated`) are ignored.
-/// A hello gets an answer only when `verify` finds the process (`ClientVerifier`).
+/// A hello gets an answer only when `verify` gives a device name.
 ///
 /// Runs on its own serial queue, so that decompressing and decoding a large packet does not stop the UI.
 /// Only the finished events go to the main thread. All state of this class is used only on `queue`.
@@ -192,10 +196,13 @@ final class ClientConnection {
         case inspector(SessionEvent)
     }
 
+    /// Gives the device type and name to show, or nil when the app is not an app of this Mac.
+    typealias Verify = (ClientClaim) -> String?
+
     private let connection: NWConnection
     private let queue = DispatchQueue(label: "NetworkTrail.ClientConnection")
     private let onEvent: (Event) -> Void
-    private let verify: (ClientClaim) -> VerifiedApp?
+    private let verify: Verify
     private var buffer = Data()
     private var client: CapturedClient?
     private var clientLaunchedAt: Date?
@@ -206,7 +213,7 @@ final class ClientConnection {
 
     init(
         connection: NWConnection,
-        verify: @escaping (ClientClaim) -> VerifiedApp? = ClientVerifier.verify,
+        verify: @escaping Verify,
         onEvent: @escaping (Event) -> Void
     ) {
         self.connection = connection
@@ -219,8 +226,18 @@ final class ClientConnection {
         connection.stateUpdateHandler = { [weak self] state in
             self?.handleState(state)
         }
+        // Not viable: for example, the cable was disconnected. The state changes only a minute or more later.
+        connection.viabilityUpdateHandler = { [weak self] isViable in
+            if !isViable { self?.close() }
+        }
         connection.start(queue: queue)
         receive()
+        // Without a hello, the attempt ends, and `PulseListenerServer` tries again. This is necessary for the first
+        // iPhone app: directly after the user allows the local network, macOS can find the app but still blocks the
+        // connection for a moment. A blocked connection stays in `.preparing` and does not continue.
+        queue.asyncAfter(deadline: .now() + 5) { [weak self] in
+            if let self, self.client == nil { self.close() }
+        }
     }
 
     /// The only exit path, for every reason the connection ends: stop the pings, cancel the socket,
@@ -238,7 +255,8 @@ final class ClientConnection {
 
     private func handleState(_ state: NWConnection.State) {
         switch state {
-        case .failed, .cancelled:
+        case .waiting, .failed, .cancelled:
+            // `.waiting`: the iPhone does not accept the connection now.
             close()
         default:
             break
@@ -353,23 +371,24 @@ final class ClientConnection {
             let appInfo: LoggerStore.Info.AppInfo
             let launchedAt: Date
             let processID: Int32?
+            /// Nil from an app that runs with an older SDK.
+            let sourceFile: String?
         }
         guard let hello = try? JSONDecoder().decode(ClientHello.self, from: body) else { return }
-        // An iPhone app says hello to every NetworkTrail that Bonjour finds. Only the Mac that sees the process
-        // answers; the SDK sends no request before that answer. A rejected hello gets no row.
+        // The SDK sends no request before our answer. A rejected hello gets no row.
         guard let processID = hello.processID,
               let bundleIdentifier = hello.appInfo.bundleIdentifier,
-              let app = verify(ClientClaim(
-                  processID: processID, bundleIdentifier: bundleIdentifier, appID: hello.deviceId,
-                  deviceName: hello.deviceInfo.name, peer: connection.endpoint
+              let deviceName = verify(ClientClaim(
+                  processID: processID, bundleIdentifier: bundleIdentifier, deviceName: hello.deviceInfo.name,
+                  sourceFile: hello.sourceFile ?? ""
               )) else {
             close()
             return
         }
         clientLaunchedAt = hello.launchedAt
         let client = CapturedClient(
-            id: app.id,
-            deviceName: app.deviceName,
+            id: hello.deviceId,
+            deviceName: deviceName,
             appName: hello.appInfo.name ?? "App",
             bundleIdentifier: hello.appInfo.bundleIdentifier ?? "—",
             systemVersion: hello.deviceInfo.systemVersion

@@ -1,16 +1,27 @@
 import SwiftUI
 
-/// Sheet with the snippet and the steps to add it to an iOS app.
+/// Where the iOS app runs. Each one has its own setup.
+enum SetupTarget: String, CaseIterable, Identifiable {
+    case simulator = "Simulator"
+    case iPhone = "iPhone"
+
+    var id: Self { self }
+}
+
+/// Sheet with the steps that add NetworkTrail to an iOS app.
 /// The Setup Snippet button in the bottom bar and File > Show Setup Snippet… open it.
 struct SetupSnippetView: View {
     @Environment(\.dismiss) private var dismiss
+    @State private var target = SetupTarget.simulator
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            SetupSnippetContent(title: "Setup Snippet", style: .sheet, codeScrolls: false)
+            SetupSnippetContent(target: $target, title: "Setup", style: .sheet, codeScrolls: false)
             HStack {
                 Spacer()
-                CopyButton(title: "Copy Snippet", text: SimulatorSnippet.source)
+                if target == .simulator {
+                    CopyButton(title: "Copy Snippet", text: SimulatorSnippet.source)
+                }
                 Button("Done") {
                     dismiss()
                 }
@@ -27,23 +38,41 @@ struct SetupSnippetView: View {
 /// The main area until the first app connects in this run: the content of the Setup Snippet sheet
 /// with larger text, in a centered column, with the title "Connect your first app".
 struct FirstRunView: View {
+    @Environment(SessionStore.self) private var store
+    @Binding var target: SetupTarget
+
     var body: some View {
-        // The column is as wide as the longest snippet line, so that it can be centered. When the pane is
-        // narrower, the column fills the pane and the code box scrolls sideways.
-        ViewThatFits(in: .horizontal) {
-            column(codeScrolls: false)
-                .fixedSize(horizontal: true, vertical: false)
-            column(codeScrolls: true)
+        // Without the scroll view, the steps set a minimum height, and the iPhone steps make the window taller.
+        ScrollView {
+            // The column is as wide as the longest snippet line, so that it can be centered. When the pane is
+            // narrower, the column fills the pane and the code box scrolls sideways.
+            ViewThatFits(in: .horizontal) {
+                column(codeScrolls: false)
+                    .fixedSize(horizontal: true, vertical: false)
+                column(codeScrolls: true)
+            }
+            .padding(20)
+            .frame(maxWidth: .infinity)
         }
-        .padding(20)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .defaultScrollAnchor(.center, for: .alignment)
+        .scrollBounceBehavior(.basedOnSize)
     }
 
     private func column(codeScrolls: Bool) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            SetupSnippetContent(title: "Connect your first app", style: .firstRun, codeScrolls: codeScrolls)
-            CopyButton(title: "Copy Snippet", text: SimulatorSnippet.source)
+            SetupSnippetContent(
+                target: $target, title: "Connect your first app", style: .firstRun, codeScrolls: codeScrolls
+            )
+            if target == .simulator {
+                CopyButton(title: "Copy Snippet", text: SimulatorSnippet.source)
+                    .controlSize(.large)
+            } else if !store.clients.isEmpty {
+                // An app is connected, so the request list waits behind these steps.
+                Button("Done") {
+                    target = .simulator
+                }
                 .controlSize(.large)
+            }
         }
     }
 }
@@ -66,21 +95,43 @@ private struct SetupSnippetStyle {
     )
 }
 
-/// The title, what NetworkTrail does, the three steps, the snippet, and a warning when NetworkTrail is not
-/// in the Applications folder.
+/// The title, the choice between Simulator and iPhone, and the steps for it.
 private struct SetupSnippetContent: View {
+    @Binding var target: SetupTarget
     let title: String
     let style: SetupSnippetStyle
-    /// True: the code box scrolls sideways when it is narrower than the snippet. False: the box is never
-    /// narrower than the longest snippet line.
+    /// True: the code box scrolls sideways when it is narrower than the snippet, and the iPhone steps wrap.
+    /// False: the content is never narrower than its longest line.
     let codeScrolls: Bool
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text(title)
                 .font(style.titleFont)
-            Text("NetworkTrail shows the URLSession traffic of Debug builds in the iOS Simulator.")
+            Text("NetworkTrail shows the URLSession traffic of Debug builds.")
                 .foregroundStyle(.secondary)
+            Picker("Your app runs in the Simulator or on an iPhone", selection: $target) {
+                ForEach(SetupTarget.allCases) { target in
+                    Text(target.rawValue)
+                }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .fixedSize()
+            switch target {
+            case .simulator: simulatorSteps
+            case .iPhone:
+                IPhoneSetupSteps()
+                    .frame(width: codeScrolls ? nil : 620, alignment: .leading)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .font(style.textFont)
+    }
+
+    /// The three steps, the snippet, and a warning when NetworkTrail is not in the Applications folder.
+    private var simulatorSteps: some View {
+        VStack(alignment: .leading, spacing: 12) {
             VStack(alignment: .leading, spacing: 4) {
                 Text("1. Copy the snippet.")
                 Text("2. Paste it once into your app's launch code, for example App.init.")
@@ -110,7 +161,6 @@ private struct SetupSnippetContent: View {
                 .background(.yellow.opacity(0.15), in: .rect(cornerRadius: 6))
             }
         }
-        .font(style.textFont)
     }
 
     /// The snippet in its own lines: code does not wrap.

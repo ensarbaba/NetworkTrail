@@ -9,7 +9,6 @@ struct SidebarView: View {
         // Without the requests to hidden hosts, the same as the table.
         let requestCounts = store.requestCounts
         let totalCount = requestCounts.values.reduce(0, +)
-        let appNameCounts = Dictionary(clients.map { ($0.appName, 1) }, uniquingKeysWith: +)
         List(selection: scopeSelection) {
             Label("All Requests", systemImage: "list.bullet")
                 .badge(totalCount)
@@ -19,9 +18,9 @@ struct SidebarView: View {
                 Section("Apps") {
                     ForEach(clients) { client in
                         let count = requestCounts[client.id, default: 0]
-                        AppRow(client: client, showsSimulator: appNameCounts[client.appName, default: 0] > 1)
+                        AppRow(client: client)
                             .badge(count)
-                            .help("\(client.isConnected ? "Connected" : "Disconnected") · \(requestCountText(count))")
+                            .help("\(client.isConnected ? "Connected" : "Disconnected") · iOS \(client.systemVersion) · \(requestCountText(count))")
                             .tag(RequestScope.app(client.id))
                             .contextMenu {
                                 Button("Remove App and Its Requests") {
@@ -51,20 +50,17 @@ struct SidebarView: View {
 }
 
 /// One app in the sidebar: a green dot while connected, a gray dot after it disconnects.
-/// The Simulator shows below the name only when another row has the same app name.
+/// The line below the name says if the app runs on an iPhone or in a Simulator.
 private struct AppRow: View {
     let client: CapturedClient
-    let showsSimulator: Bool
 
     var body: some View {
         Label {
             VStack(alignment: .leading, spacing: 1) {
                 Text(client.appName)
-                if showsSimulator {
-                    Text("\(client.deviceName) · iOS \(client.systemVersion)")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
+                Text(client.deviceName)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             }
         } icon: {
             Image(systemName: "circle.fill")

@@ -32,7 +32,7 @@ struct MenuBarMenu: View {
                         MainWindow.show(using: openWindow)
                     } label: {
                         Label {
-                            // The Simulator only when another app has the same name, as in the sidebar.
+                            // The device only when another app has the same name.
                             Text(appNameCounts[client.appName, default: 0] > 1 ? "\(client.appName) · \(client.deviceName)" : client.appName)
                         } icon: {
                             Image(nsImage: Self.connectionDot(isConnected: client.isConnected))
