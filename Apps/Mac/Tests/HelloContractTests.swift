@@ -29,7 +29,7 @@ struct HelloContractTests {
             connection: NWConnection(host: "127.0.0.1", port: 9, using: .tcp),
             verify: { claim in
                 claims.append(claim)
-                return claim.deviceName
+                return VerifiedApp(id: claim.appID, deviceName: claim.deviceName)
             }
         ) { event in
             if case .inspector(let event) = event {
@@ -54,7 +54,7 @@ struct HelloContractTests {
         #expect(client.systemVersion == "27.0")
         // The Mac checks the process that the hello names, and the address that the connection comes from.
         #expect(claims == [ClientClaim(
-            processID: 4242, bundleIdentifier: "com.example.Demo", deviceName: "iPhone 17",
+            processID: 4242, bundleIdentifier: "com.example.Demo", appID: "com.example.Demo|SIM-A", deviceName: "iPhone 17",
             peer: .hostPort(host: "127.0.0.1", port: 9)
         )])
         // `launchedAt` is not in the Pulse hello. The Mac needs it to tell a relaunch from a new connection.

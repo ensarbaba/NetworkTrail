@@ -18,7 +18,7 @@ NetworkTrail is a Mac app. It shows the `URLSession` traffic of a Debug iOS app 
 - Filters for failed, slow, and duplicate requests. You can change the limits for slow and duplicate requests.
 - A Hosts filter that hides the requests to the hosts that you select
 - Search, Pause, and Clear for one app or for all apps
-- One sidebar row for each app in each Simulator. An app stays in the list after it disconnects.
+- One sidebar row for each app on each Simulator or iPhone. An app stays in the list after it disconnects.
 - An MCP server, so that AI agents such as Claude Code, Codex, and Cursor can read the captured requests. It is off by default.
 - An optional menu bar item. With the menu bar item, NetworkTrail can also start when you log in.
 

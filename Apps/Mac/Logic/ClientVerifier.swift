@@ -7,18 +7,28 @@ import Network
 struct ClientClaim: Equatable {
     let processID: Int32
     let bundleIdentifier: String
+    let appID: String
     let deviceName: String
     let peer: NWEndpoint
+}
+
+/// An app that this Mac sees on one of its devices.
+struct VerifiedApp: Equatable {
+    /// `<bundle ID>|<device ID>`, the same in every launch, so the app keeps one row.
+    let id: String
+    let deviceName: String
 }
 
 /// Decides whether a hello comes from an app on this Mac: in one of its Simulators, or on an iPhone that is
 /// connected to it. Bonjour shows the NetworkTrail of every Mac on the network, and the app says hello to each
 /// of them. Only its own Mac can see its process.
 enum ClientVerifier {
-    /// The device name to show, or nil when this Mac does not see the process.
-    static func verify(_ claim: ClientClaim) -> String? {
-        if isThisMac(claim.peer) && isSimulatorProcess(claim) { return claim.deviceName }
-        return connectedDeviceName(running: claim)
+    /// Nil when this Mac does not see the process.
+    static func verify(_ claim: ClientClaim) -> VerifiedApp? {
+        if isThisMac(claim.peer) && isSimulatorProcess(claim) {
+            return VerifiedApp(id: claim.appID, deviceName: claim.deviceName)
+        }
+        return iPhoneApp(claim)
     }
 
     /// A Simulator app runs on this Mac, so it connects from one of this Mac's addresses. A Simulator app on
@@ -83,7 +93,8 @@ enum ClientVerifier {
 
     /// Asks each iPhone that is connected to this Mac whether it runs the process. Each `devicectl` call takes
     /// about 0.3 s. A locked iPhone or a Mac without Xcode gives no answer, so the hello gets none.
-    static func connectedDeviceName(running claim: ClientClaim) -> String? {
+    /// The ID in the hello of an iPhone app is new in each launch, because the app cannot read the ID of its iPhone.
+    private static func iPhoneApp(_ claim: ClientClaim) -> VerifiedApp? {
         guard let list = devicectl(["list", "devices"]) else { return nil }
         for device in connectedPhysicalDevices(in: list) {
             guard let processes = devicectl([
@@ -97,7 +108,7 @@ enum ClientVerifier {
                   ]),
                   let app = appPath(in: apps),
                   executable.hasPrefix(app) else { continue }
-            return device.name
+            return VerifiedApp(id: "\(claim.bundleIdentifier)|\(device.identifier)", deviceName: device.name)
         }
         return nil
     }

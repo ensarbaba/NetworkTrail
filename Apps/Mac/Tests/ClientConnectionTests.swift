@@ -86,12 +86,26 @@ struct ClientConnectionTests {
         #expect(recorder.isClosed)
     }
 
+    @Test func iPhoneAppKeepsItsIDInEachLaunch() throws {
+        var ids: [String?] = []
+        for launch in ["RANDOM-1", "RANDOM-2"] {
+            let recorder = Recorder()
+            recorder.answer = VerifiedApp(id: "com.example.Demo|PHONE-A", deviceName: "My iPhone")
+            defer { recorder.connection.close() }
+
+            recorder.connection.process(data: try helloPacket(id: launch))
+
+            ids.append(recorder.events.first?.connectedClient?.id)
+        }
+        #expect(ids == ["com.example.Demo|PHONE-A", "com.example.Demo|PHONE-A"])
+    }
+
     // MARK: - Packets
 
     /// The JSON keys of the hello that the Mac decodes.
-    private func helloPacket() throws -> Data {
+    private func helloPacket(id: String = "com.example.Demo|SIM-A") throws -> Data {
         let json = """
-        {"deviceId": "\(appID)",
+        {"deviceId": "\(id)",
          "deviceInfo": {"name": "iPhone 17", "model": "iPhone18,1", "localizedModel": "iPhone18,1",
                         "systemName": "iOS", "systemVersion": "27.0"},
          "appInfo": {"bundleIdentifier": "com.example.Demo", "name": "Demo"},
@@ -137,7 +151,7 @@ struct ClientConnectionTests {
 private final class Recorder {
     var events: [SessionEvent] = []
     var isClosed = false
-    var answer: String? = "iPhone 17"
+    var answer: VerifiedApp? = VerifiedApp(id: "com.example.Demo|SIM-A", deviceName: "iPhone 17")
 
     lazy var connection = ClientConnection(
         connection: NWConnection(host: "127.0.0.1", port: 9, using: .tcp),

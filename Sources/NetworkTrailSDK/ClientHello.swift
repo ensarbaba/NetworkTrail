@@ -36,7 +36,7 @@ struct ClientHello: Encodable {
 
     /// `<bundle ID>|<Simulator ID>`: the same app on the same Simulator sends the same ID in every launch,
     /// so the Mac app keeps one row for it. Outside the Simulator there is no `SIMULATOR_UDID`,
-    /// so the ID is new for each launch.
+    /// so the ID is new for each launch. The Mac app replaces it with an ID that stays the same.
     static let appID: String = {
         guard let simulatorID = ProcessInfo.processInfo.environment["SIMULATOR_UDID"] else { return UUID().uuidString }
         return appID(

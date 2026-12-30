@@ -2,7 +2,7 @@ import Foundation
 
 /// A phone or Simulator that connected to the Mac inspector.
 struct CapturedClient: Identifiable, Hashable, Sendable {
-    /// The app's ID from its hello: `<bundle ID>|<Simulator ID>`, the same in every launch.
+    /// `<bundle ID>|<device ID>`, the same in every launch (`VerifiedApp`).
     let id: String
     var deviceName: String
     var appName: String

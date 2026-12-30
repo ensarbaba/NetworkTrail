@@ -195,7 +195,7 @@ final class ClientConnection {
     private let connection: NWConnection
     private let queue = DispatchQueue(label: "NetworkTrail.ClientConnection")
     private let onEvent: (Event) -> Void
-    private let verify: (ClientClaim) -> String?
+    private let verify: (ClientClaim) -> VerifiedApp?
     private var buffer = Data()
     private var client: CapturedClient?
     private var clientLaunchedAt: Date?
@@ -206,7 +206,7 @@ final class ClientConnection {
 
     init(
         connection: NWConnection,
-        verify: @escaping (ClientClaim) -> String? = ClientVerifier.verify,
+        verify: @escaping (ClientClaim) -> VerifiedApp? = ClientVerifier.verify,
         onEvent: @escaping (Event) -> Void
     ) {
         self.connection = connection
@@ -359,17 +359,17 @@ final class ClientConnection {
         // answers; the SDK sends no request before that answer. A rejected hello gets no row.
         guard let processID = hello.processID,
               let bundleIdentifier = hello.appInfo.bundleIdentifier,
-              let deviceName = verify(ClientClaim(
-                  processID: processID, bundleIdentifier: bundleIdentifier, deviceName: hello.deviceInfo.name,
-                  peer: connection.endpoint
+              let app = verify(ClientClaim(
+                  processID: processID, bundleIdentifier: bundleIdentifier, appID: hello.deviceId,
+                  deviceName: hello.deviceInfo.name, peer: connection.endpoint
               )) else {
             close()
             return
         }
         clientLaunchedAt = hello.launchedAt
         let client = CapturedClient(
-            id: hello.deviceId,
-            deviceName: deviceName,
+            id: app.id,
+            deviceName: app.deviceName,
             appName: hello.appInfo.name ?? "App",
             bundleIdentifier: hello.appInfo.bundleIdentifier ?? "—",
             systemVersion: hello.deviceInfo.systemVersion
