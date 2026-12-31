@@ -18,6 +18,7 @@ NetworkTrail is a work in progress. This file shows the plan. The plan can chang
 - A Hosts filter that hides the requests to the hosts that you select
 - An optional menu bar item, and a start when you log in
 - A local MCP server, so that AI coding agents can read the captured requests
+- Updates inside the app
 
 ## Later
 

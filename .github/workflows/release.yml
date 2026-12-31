@@ -101,6 +101,16 @@ jobs:
             CODE_SIGN_INJECT_BASE_ENTITLEMENTS=NO \
             OTHER_CODE_SIGN_FLAGS=--timestamp
           products="$RUNNER_TEMP/build/Build/Products/Release"
+
+          # Xcode signs only the outside of Sparkle.framework here, and Apple rejects the unsigned programs inside.
+          # A new signature breaks the one around it, so sign from the inside to the outside.
+          sparkle="$products/NetworkTrail.app/Contents/Frameworks/Sparkle.framework"
+          for code in "$sparkle"/Versions/Current/{XPCServices/Installer.xpc,XPCServices/Downloader.xpc,Autoupdate,Updater.app} \
+            "$sparkle" "$products/NetworkTrail.app"; do
+            codesign --force --sign "Developer ID Application" --options runtime --timestamp \
+              --preserve-metadata=entitlements "$code"
+          done
+
           codesign --verify --deep --strict "$products/NetworkTrail.app"
           echo "APP=$products/NetworkTrail.app" >> "$GITHUB_ENV"
           # Makes the crash logs of this release readable.
@@ -146,13 +156,30 @@ jobs:
           # The answer that macOS gives on the Mac of a user.
           spctl --assess --verbose=2 "$APP"
 
+      # The installed apps read this file to find the new version. They accept only a DMG with our signature.
+      - name: Make the update feed
+        env:
+          SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
+        run: |
+          range=HEAD
+          if previous=$(git describe --tags --abbrev=0 2>/dev/null); then range="$previous..HEAD"; fi
+          feed="$RUNNER_TEMP/feed"
+          mkdir "$feed"
+          cp "$RUNNER_TEMP/NetworkTrail.dmg" "$feed"
+          # Sparkle shows the notes that have the name of the DMG.
+          git log --no-merges --format='- %s' "$range" > "$feed/NetworkTrail.md"
+          printf '%s' "$SPARKLE_PRIVATE_KEY" \
+            | "$RUNNER_TEMP/build/SourcePackages/artifacts/sparkle/Sparkle/bin/generate_appcast" --ed-key-file - \
+              --embed-release-notes \
+              --download-url-prefix "https://github.com/$GITHUB_REPOSITORY/releases/download/$VERSION/" "$feed"
+          # generate_appcast can succeed without a signature, for example with a key that does not fit the app.
+          grep -q sparkle:edSignature= "$feed/appcast.xml" || { echo "The update has no signature"; exit 1; }
+
       # This step makes the tag, so a release that fails leaves no tag.
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          range=HEAD
-          if previous=$(git describe --tags --abbrev=0 2>/dev/null); then range="$previous..HEAD"; fi
-          git log --no-merges --format='- %s' "$range" > "$RUNNER_TEMP/notes.md"
-          gh release create "$VERSION" "$RUNNER_TEMP/NetworkTrail.dmg" "$RUNNER_TEMP/NetworkTrail.dSYM.zip" \
-            --target "$GITHUB_SHA" --title "NetworkTrail $VERSION" --notes-file "$RUNNER_TEMP/notes.md" --latest
+          feed="$RUNNER_TEMP/feed"
+          gh release create "$VERSION" "$feed/NetworkTrail.dmg" "$feed/appcast.xml" "$RUNNER_TEMP/NetworkTrail.dSYM.zip" \
+            --target "$GITHUB_SHA" --title "NetworkTrail $VERSION" --notes-file "$feed/NetworkTrail.md" --latest

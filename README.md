@@ -21,6 +21,7 @@ NetworkTrail is a Mac app. It shows the `URLSession` traffic of a Debug iOS app 
 - One sidebar row for each app on each Simulator or iPhone. An app stays in the list after it disconnects.
 - An MCP server, so that AI agents such as Claude Code, Codex, and Cursor can read the captured requests. It is off by default.
 - An optional menu bar item. With the menu bar item, NetworkTrail can also start when you log in.
+- Updates inside the app. This works only in a release, not in a build from the source code.
 
 ## Requirements
 
@@ -146,7 +147,9 @@ CAUTION: The agent can send the data that it reads to its AI provider. Turn on t
 
 ## Report a bug or a crash
 
-NetworkTrail does not send crash reports or other data to a server. To report a problem, open a [bug report](https://github.com/ensarbaba/NetworkTrail/issues/new?template=bug_report.yml) on GitHub.
+NetworkTrail does not send crash reports or captured data to a server. If you permit it, a release asks GitHub for a new version one time each day.
+
+To report a problem, open a [bug report](https://github.com/ensarbaba/NetworkTrail/issues/new?template=bug_report.yml) on GitHub.
 
 For a crash, add the crash report. macOS keeps each crash report in the Console app, in **Crash Reports**, and in `~/Library/Logs/DiagnosticReports`:
 
@@ -161,4 +164,4 @@ Refer to [docs/roadmap.md](docs/roadmap.md).
 
 ## License
 
-NetworkTrail uses the MIT License. Refer to [LICENSE](LICENSE). NetworkTrail contains code from Pulse, which also uses the MIT License. The MCP server contains the MCP Swift SDK, which uses the Apache License 2.0 and the MIT License. Refer to [NOTICE](NOTICE).
+NetworkTrail uses the MIT License. Refer to [LICENSE](LICENSE). NetworkTrail contains code from Pulse, which also uses the MIT License. The MCP server contains the MCP Swift SDK, which uses the Apache License 2.0 and the MIT License. The updates use Sparkle, which uses the MIT License. Refer to [NOTICE](NOTICE).

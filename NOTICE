@@ -11,6 +11,13 @@ NetworkTrailSDK and the Mac app for compatibility with Pulse's
 RemoteLogger client. See Sources/NetworkTrailSDK/Protocol and
 Apps/Mac/Logic for those files.
 
+Sparkle (https://github.com/sparkle-project/Sparkle)
+Copyright (c) 2006-2013 Andy Matuschak and others
+MIT License, with parts that use other licenses
+
+The Mac app uses Sparkle for its updates. NetworkTrail > About NetworkTrail
+shows the full license text.
+
 The MCP server (NetworkTrail.app/Contents/Helpers/mcp-server) includes these
 packages:
 

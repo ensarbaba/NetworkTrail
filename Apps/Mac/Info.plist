@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- Only the keys that have no build setting. Xcode adds the others. -->
+	<key>SUFeedURL</key>
+	<string>https://github.com/ensarbaba/NetworkTrail/releases/latest/download/appcast.xml</string>
+	<!-- Not a secret. The app accepts only updates with a signature of the private key that belongs to it. -->
+	<key>SUPublicEDKey</key>
+	<string>HpIcza4KWnszxDLJlTXc8vr7GsCOa85TBaWQa1i5s/s=</string>
+</dict>
+</plist>

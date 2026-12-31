@@ -25,6 +25,13 @@ struct NetworkTrailMacApp: App {
             appDelegate.menuBarItemSettingDidChange(isShown: isShown)
         }
         .commands {
+            CommandGroup(after: .appInfo) {
+                if let updater = Updates.controller?.updater {
+                    Button("Check for Updates…") {
+                        updater.checkForUpdates()
+                    }
+                }
+            }
             CommandGroup(replacing: .newItem) {
                 Button("Show Setup Snippet…") {
                     store.isShowingSetupSnippet = true

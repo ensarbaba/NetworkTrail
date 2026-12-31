@@ -42,6 +42,9 @@ struct SettingsView: View {
             }
             .padding(.leading, 20)
             AgentSettingsSection()
+            if let updater = Updates.controller?.updater {
+                UpdateSettingsSection(updater: updater)
+            }
         }
         .padding(20)
         .frame(width: 420, alignment: .leading)

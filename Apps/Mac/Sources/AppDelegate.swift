@@ -16,6 +16,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Removes View > Show Tab Bar. Its "+" button would open a second request window.
         NSWindow.allowsAutomaticWindowTabbing = false
         store.startListening()
+        // After the request window opens: with the question of Sparkle on screen first, SwiftUI opens no request window.
+        Task { @MainActor in
+            Updates.controller?.startUpdater()
+        }
         // The open event is available here, not yet in `applicationWillFinishLaunching`.
         if Self.isLoginLaunch(NSAppleEventManager.shared().currentAppleEvent), MenuBarItemSetting.isShown {
             // At a login start AppKit opens no new window by itself, so the Dock icon hides at once.
