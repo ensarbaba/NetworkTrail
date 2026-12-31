@@ -7,7 +7,7 @@ body:
       value: |
         Thank you for the report. Before you send it:
         - Search the existing issues. If an issue for the same bug exists, add your data there.
-        - Build NetworkTrail from the latest `main` and try again.
+        - Select **NetworkTrail > Check for Updates…**, install the newest version, and try again.
         - **This issue is public.** Remove tokens, cookies, passwords, and private URLs from logs and screenshots.
 
   - type: textarea
@@ -27,6 +27,7 @@ body:
       options:
         - Mac app
         - My iOS app in the Simulator (with the NetworkTrail snippet)
+        - My iOS app on an iPhone (with the Swift package)
         - AI agents (MCP server)
         - Setup or build
         - Not sure
@@ -34,11 +35,11 @@ body:
       required: true
 
   - type: input
-    id: commit
+    id: version
     attributes:
-      label: NetworkTrail commit
-      description: Run `git rev-parse --short HEAD` in your NetworkTrail folder. Each build shows version 1.0 (1), so only the commit tells which code ran.
-      placeholder: a0e494d
+      label: NetworkTrail version
+      description: Select **NetworkTrail > About NetworkTrail**. If you built the app from the source code, give the commit (`git rev-parse --short HEAD`).
+      placeholder: 1.0.0 (1)
     validations:
       required: true
 
@@ -59,10 +60,10 @@ body:
       required: true
 
   - type: input
-    id: simulator
+    id: device
     attributes:
-      label: Simulator and iOS version
-      placeholder: iPhone 18 Pro, iOS 27.0
+      label: iPhone or Simulator, and iOS version
+      placeholder: iPhone 18 Pro Simulator, iOS 27.0
     validations:
       required: true
 

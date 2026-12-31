@@ -1,10 +1,11 @@
 # Roadmap
 
-NetworkTrail is a work in progress. This file shows the plan. The plan can change.
+This file shows what NetworkTrail can do and what can come next. The plan can change.
 
 ## Done
 
 - Capture of `URLSession` traffic from Debug apps in the iOS Simulator, with one snippet
+- Capture from Debug apps on an iPhone, over Wi-Fi or a cable, with a Swift package
 - A Mac app with a sidebar of apps, a request table, an inspector, search, and Clear
 - A Setup Snippet sheet that shows the snippet and the steps
 - Start, Size, and Date columns, and a menu to show or hide each column
@@ -15,6 +16,7 @@ NetworkTrail is a work in progress. This file shows the plan. The plan can chang
 - Pause for the live table
 - A first-run screen, and Retry when the Mac app cannot listen
 - Copy Request and Response: a request and its response as text
+- Masks for secret values, for example tokens and passwords
 - A Hosts filter that hides the requests to the hosts that you select
 - An optional menu bar item, and a start when you log in
 - A local MCP server, so that AI coding agents can read the captured requests
@@ -22,7 +24,6 @@ NetworkTrail is a work in progress. This file shows the plan. The plan can chang
 
 ## Later
 
-- Physical devices over Wi-Fi and USB
 - Setup without a snippet
 - Support for apps that also contain Pulse
 - The time of each phase of a request: DNS, connection, TLS, wait, and download

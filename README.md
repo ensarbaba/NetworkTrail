@@ -1,7 +1,5 @@
 # NetworkTrail
 
-> **Work in progress.** NetworkTrail is not ready for daily use. The UI and the setup can change at any time. There is no release yet. To use NetworkTrail, build it from the source code.
-
 NetworkTrail is a Mac app. It shows the `URLSession` traffic of a Debug iOS app in the iOS Simulator or on an iPhone.
 
 - NetworkTrail does not use a proxy or a custom certificate.
@@ -21,7 +19,7 @@ NetworkTrail is a Mac app. It shows the `URLSession` traffic of a Debug iOS app 
 - One sidebar row for each app on each Simulator or iPhone. An app stays in the list after it disconnects.
 - An MCP server, so that AI agents such as Claude Code, Codex, and Cursor can read the captured requests. It is off by default.
 - An optional menu bar item. With the menu bar item, NetworkTrail can also start when you log in.
-- Updates inside the app. This works only in a release, not in a build from the source code.
+- Updates inside the app
 
 ## Requirements
 
@@ -29,15 +27,13 @@ NetworkTrail is a Mac app. It shows the `URLSession` traffic of a Debug iOS app 
 - Xcode 26.2 or later
 - iOS 17 or later, in the Simulator or on an iPhone
 
-## Build the Mac app
+## Install
 
-1. Open `NetworkTrail.xcworkspace` in Xcode.
-2. Select the scheme **NetworkTrailMac** and the destination **My Mac**.
-3. Build the app (**Product > Build**).
-4. Copy `NetworkTrail.app` from the build folder to `/Applications`. The snippet loads a framework from that location.
-5. Start `/Applications/NetworkTrail.app`.
+1. Download [NetworkTrail.dmg](https://github.com/ensarbaba/NetworkTrail/releases/latest/download/NetworkTrail.dmg) from the newest release.
+2. Open the file, and drag NetworkTrail into the **Applications** folder. The snippet loads a framework from that location.
+3. Start NetworkTrail from the **Applications** folder.
 
-To find the build folder, select **Product > Show Build Folder in Finder** in Xcode. The app is in `Products/Debug`.
+On the second start, NetworkTrail asks if it can check for updates. You can change this in **NetworkTrail > Settings…**. To check at any time, select **NetworkTrail > Check for Updates…**.
 
 ## Add NetworkTrail to your iOS app
 
@@ -144,6 +140,18 @@ CAUTION: The agent can send the data that it reads to its AI provider. Turn on t
 - NetworkTrail keeps the newest 10,000 requests and up to 500 MB of bodies. It removes older requests from the table.
 - An AI agent gets only the first 16 KB of each body, and no images or binary data.
 - If your app also contains Pulse, your app can stop with an error.
+
+## Build from the source code
+
+This is not necessary to use NetworkTrail. A Debug build does not update itself.
+
+1. Open `NetworkTrail.xcworkspace` in Xcode.
+2. Select the scheme **NetworkTrailMac** and the destination **My Mac**.
+3. Build the app (**Product > Build**).
+4. Copy `NetworkTrail.app` from the build folder to `/Applications`. The snippet loads a framework from that location.
+5. Start `/Applications/NetworkTrail.app`.
+
+To find the build folder, select **Product > Show Build Folder in Finder** in Xcode. The app is in `Products/Debug`.
 
 ## Report a bug or a crash
 
