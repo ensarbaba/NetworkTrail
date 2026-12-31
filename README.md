@@ -46,7 +46,7 @@ The app shows in the NetworkTrail sidebar, and its requests show in the table. T
 
 ```swift
 #if DEBUG && targetEnvironment(simulator)
-Bundle(path: "/Applications/NetworkTrail.app/Contents/Frameworks/NetworkTrailSimulator.framework")?.load()
+Bundle(path: "/Applications/NetworkTrail.app/Contents/Resources/NetworkTrailSimulator.framework")?.load()
 #endif
 ```
 
