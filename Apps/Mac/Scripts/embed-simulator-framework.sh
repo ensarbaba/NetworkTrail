@@ -35,4 +35,6 @@ ditto "$source/Info.plist" "$framework/Versions/A/Resources/Info.plist"
 ln -s A "$framework/Versions/Current"
 ln -s "Versions/Current/$name" "$framework/$name"
 ln -s Versions/Current/Resources "$framework/Resources"
-codesign --force --sign "${EXPANDED_CODE_SIGN_IDENTITY:--}" --timestamp=none "$framework"
+# A release sets OTHER_CODE_SIGN_FLAGS to "--timestamp ...": Apple notarizes only signatures with a timestamp.
+# The variable has no quotes, because it can hold more than one flag.
+codesign --force --sign "${EXPANDED_CODE_SIGN_IDENTITY:--}" ${OTHER_CODE_SIGN_FLAGS:---timestamp=none} "$framework"

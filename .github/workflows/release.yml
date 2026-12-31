@@ -1,0 +1,158 @@
+name: Release
+
+on:
+  push:
+    branches: [release]
+
+# One release at a time. A newer push waits, so that it cannot stop a release while it publishes.
+concurrency:
+  group: release
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  DEVELOPER_DIR: /Applications/Xcode_27.3.app/Contents/Developer
+
+jobs:
+  # Apple refuses each request when a developer agreement is not signed or the key is not valid.
+  # This finds the problem before the tests and the build.
+  check-apple:
+    runs-on: xcode-27
+    environment: release
+    timeout-minutes: 10
+    steps:
+      - name: Ask Apple for the earlier notarizations
+        env:
+          ASC_API_KEY: ${{ secrets.ASC_API_KEY }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: |
+          key="$RUNNER_TEMP/AuthKey.p8"
+          printf '%s\n' "$ASC_API_KEY" > "$key"
+          xcrun notarytool history --key "$key" --key-id "$ASC_KEY_ID" --issuer "$ASC_ISSUER_ID" > /dev/null
+
+  tests:
+    needs: check-apple
+    uses: ./.github/workflows/tests.yml
+
+  release:
+    needs: tests
+    runs-on: xcode-27
+    environment: release
+    timeout-minutes: 45
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # All tags and commits, for the version and the release notes.
+          fetch-depth: 0
+
+      # The project has the first two numbers, for example 1.0. The third is the next free one.
+      - name: Find the version
+        run: |
+          base=$(xcodebuild -showBuildSettings -json -workspace NetworkTrail.xcworkspace -scheme NetworkTrailMac \
+            | jq -r '.[] | select(.target == "NetworkTrailMac") | .buildSettings.MARKETING_VERSION')
+          [[ "$base" =~ ^[0-9]+\.[0-9]+$ ]] || { echo "MARKETING_VERSION must be like 1.0, not '$base'"; exit 1; }
+          last=$(git tag --list "$base.*" | cut -d . -f 3 | sort -n | tail -1)
+          version="$base.$(( ${last:--1} + 1 ))"
+          echo "Version $version"
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+
+      - name: Install create-dmg
+        run: brew install create-dmg
+
+      - name: Import the signing certificate
+        env:
+          DEVELOPER_ID_P12: ${{ secrets.DEVELOPER_ID_P12 }}
+          DEVELOPER_ID_PASSWORD: ${{ secrets.DEVELOPER_ID_PASSWORD }}
+        run: |
+          keychain="$RUNNER_TEMP/signing.keychain-db"
+          password=$(openssl rand -base64 24)
+          printf '%s' "$DEVELOPER_ID_P12" | base64 --decode -o "$RUNNER_TEMP/certificate.p12"
+          security create-keychain -p "$password" "$keychain"
+          security set-keychain-settings -lut 21600 "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          security import "$RUNNER_TEMP/certificate.p12" -k "$keychain" -P "$DEVELOPER_ID_PASSWORD" -T /usr/bin/codesign
+          rm "$RUNNER_TEMP/certificate.p12"
+          # Lets codesign use the key without a password question.
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$password" "$keychain" > /dev/null
+          # Xcode finds the certificate only in keychains on the search list.
+          security list-keychains -d user -s "$keychain"
+
+      - name: Build
+        run: |
+          xcodebuild build \
+            -workspace NetworkTrail.xcworkspace \
+            -scheme NetworkTrailMac \
+            -configuration Release \
+            -destination generic/platform=macOS \
+            -derivedDataPath "$RUNNER_TEMP/build" \
+            MARKETING_VERSION="$VERSION" \
+            CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" \
+            CODE_SIGN_STYLE=Manual \
+            CODE_SIGN_IDENTITY="Developer ID Application" \
+            DEVELOPMENT_TEAM=73DA6B7Z6K \
+            CODE_SIGN_INJECT_BASE_ENTITLEMENTS=NO \
+            OTHER_CODE_SIGN_FLAGS=--timestamp
+          products="$RUNNER_TEMP/build/Build/Products/Release"
+          codesign --verify --deep --strict "$products/NetworkTrail.app"
+          echo "APP=$products/NetworkTrail.app" >> "$GITHUB_ENV"
+          # Makes the crash logs of this release readable.
+          ditto -c -k --keepParent "$products/NetworkTrail.app.dSYM" "$RUNNER_TEMP/NetworkTrail.dSYM.zip"
+
+      - name: Notarize and make the DMG
+        env:
+          ASC_API_KEY: ${{ secrets.ASC_API_KEY }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: |
+          key="$RUNNER_TEMP/AuthKey.p8"
+          printf '%s\n' "$ASC_API_KEY" > "$key"
+          apple=(--key "$key" --key-id "$ASC_KEY_ID" --issuer "$ASC_ISSUER_ID")
+
+          # notarytool succeeds also when Apple rejects the file. So read the status, and print the reasons.
+          notarize() {
+            local result
+            result=$(xcrun notarytool submit "$1" "${apple[@]}" --wait --output-format json)
+            echo "$result"
+            if [ "$(jq -r .status <<< "$result")" != Accepted ]; then
+              xcrun notarytool log "$(jq -r .id <<< "$result")" "${apple[@]}"
+              exit 1
+            fi
+          }
+
+          # First the app, then the DMG. With a ticket only on the DMG, the app that a user drags out
+          # of it needs the internet for its first start.
+          ditto -c -k --keepParent "$APP" "$RUNNER_TEMP/NetworkTrail.zip"
+          notarize "$RUNNER_TEMP/NetworkTrail.zip"
+          xcrun stapler staple "$APP"
+
+          mkdir "$RUNNER_TEMP/dmg"
+          ditto "$APP" "$RUNNER_TEMP/dmg/NetworkTrail.app"
+          dmg="$RUNNER_TEMP/NetworkTrail.dmg"
+          create-dmg --volname NetworkTrail --window-size 540 380 --icon-size 128 \
+            --icon NetworkTrail.app 140 190 --app-drop-link 400 190 \
+            "$dmg" "$RUNNER_TEMP/dmg"
+          codesign --sign "Developer ID Application" --timestamp "$dmg"
+          notarize "$dmg"
+          xcrun stapler staple "$dmg"
+
+          # The answer that macOS gives on the Mac of a user.
+          spctl --assess --verbose=2 "$APP"
+
+      # This step makes the tag, so a release that fails leaves no tag.
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          range=HEAD
+          if previous=$(git describe --tags --abbrev=0 2>/dev/null); then range="$previous..HEAD"; fi
+          git log --no-merges --format='- %s' "$range" > "$RUNNER_TEMP/notes.md"
+          gh release create "$VERSION" "$RUNNER_TEMP/NetworkTrail.dmg" "$RUNNER_TEMP/NetworkTrail.dSYM.zip" \
+            --target "$GITHUB_SHA" --title "NetworkTrail $VERSION" --notes-file "$RUNNER_TEMP/notes.md" --latest
