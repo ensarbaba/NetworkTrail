@@ -79,6 +79,40 @@ struct SessionStoreTests {
         #expect(store.waitingRequestCount == 0)
     }
 
+    @Test func resumeKeepsTheArrivalOrderAndTheLastUpdate() {
+        let store = makeStore()
+        let a = request(app: appA, url: "https://a.com/1")
+        let b = request(app: appA, url: "https://a.com/2")
+        var finishedA = a
+        finishedA.statusCode = 200
+        store.togglePause()
+        for update in [a, b, finishedA] {
+            store.handle(.requestUpdated(update))
+        }
+
+        store.togglePause()
+
+        #expect(store.requests.map(\.id) == [b.id, a.id])
+        #expect(store.requests[1].statusCode == 200)
+        #expect(store.selectedRequestID == a.id)
+    }
+
+    @Test func theBodyLimitAppliesWhilePaused() {
+        let store = makeStore()
+        let megabyte = 1024 * 1024
+        let first = request(app: appA, url: "https://a.com/1", responseBody: Data(count: 300 * megabyte))
+        let second = request(app: appA, url: "https://a.com/2", responseBody: Data(count: 300 * megabyte))
+        store.togglePause()
+        store.handle(.requestUpdated(first))
+        store.handle(.requestUpdated(second))
+
+        #expect(store.waitingRequestCount == 1)
+
+        store.togglePause()
+
+        #expect(store.requests.map(\.id) == [second.id])
+    }
+
     @Test func scopeAndHiddenHostsNarrowTheListsAndCounts() {
         let store = makeStore()
         let shownOfA = request(app: appA, url: "https://a.com/1")

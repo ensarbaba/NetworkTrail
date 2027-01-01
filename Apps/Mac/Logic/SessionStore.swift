@@ -23,7 +23,7 @@ struct ListenerFailure {
     let date: Date
 }
 
-/// `SessionStore` holds live Mac UI state: connected apps, HTTP rows, selection, the search text, and the health filter.
+/// `SessionStore` holds live Mac UI state: connected apps, captured requests, selection, the search text, and the health filter.
 ///
 /// Owns a `PulseListenerServer` and applies each `SessionEvent`. The settings are saved in `UserDefaults`.
 /// SwiftUI views update when a property that they read changes.
@@ -32,9 +32,10 @@ struct ListenerFailure {
 final class SessionStore {
     /// Apps that have said hello, latest launch first.
     var clients: [CapturedClient] = []
-    /// HTTP rows from every client; the list view usually shows `filteredRequests`.
-    /// Each change builds the derived lists again, so change it once for many rows.
-    var requests: [CapturedRequest] = [] {
+    /// The captured requests of all apps, newest first. The table shows `filteredRequests`.
+    var requests: [CapturedRequest] { captured.requests }
+    /// Each change builds the derived lists again, so change it once for many requests.
+    private var captured = RequestLog() {
         didSet { rebuildLists() }
     }
     /// The sidebar selection.
@@ -50,12 +51,11 @@ final class SessionStore {
     var healthFilter = HealthFilter.all {
         didSet { rebuildLists() }
     }
-    /// True while the table is paused: request updates wait in `pausedUpdates` until Resume.
+    /// True while the table is paused: request updates go to `waiting` until Resume.
     /// Not saved: each start is live.
     private(set) var isPaused = false
-    /// Request updates that arrived while paused, in arrival order. A newer update of a request
-    /// replaces the older one in its place.
-    private var pausedUpdates: [CapturedRequest] = []
+    /// Request updates that arrived while paused.
+    private var waiting = RequestLog()
     /// Calls that were in progress at Clear. Each one sends one more update, at its end, and that update is ignored.
     private var clearedCallIDs: Set<UUID> = []
     /// The limits of the Slow and Duplicate rules. Saved on each change.
@@ -100,11 +100,6 @@ final class SessionStore {
     private var agentServer: AgentServer?
     /// True after the listener was ready once: this copy of NetworkTrail then holds the instance lock.
     private var ownsListener = false
-
-    /// The most requests that the session keeps, and the most bytes of their bodies. Above a limit,
-    /// the oldest requests go, so that the memory of the app has a limit. The Pause queue has the same limits.
-    static let maxRequests = 10_000
-    static let maxBodyBytes = 500 * 1024 * 1024
 
     init() {}
 
@@ -188,71 +183,39 @@ final class SessionStore {
         case .requestUpdated(let request):
             if clearedCallIDs.remove(request.id) != nil { return }
             if isPaused {
-                if let index = pausedUpdates.firstIndex(where: { $0.id == request.id }) {
-                    pausedUpdates[index] = request
-                } else {
-                    pausedUpdates.append(request)
-                }
-                removeOldestPausedUpdates()
+                waiting.add([request])
             } else {
-                apply([request])
+                capture([request])
             }
         }
     }
 
-    /// Insert each new row on top, or replace the row with the same ID. Then remove the oldest rows
-    /// until the table is within `maxRequests` and `maxBodyBytes`; the newest row always stays.
-    /// A removed row that the inspector shows is no longer selected.
-    /// The changes go to a copy, and `requests` changes once, so the derived lists are built once.
-    private func apply(_ updates: [CapturedRequest]) {
-        var rows = requests
-        for request in updates {
-            if let index = rows.firstIndex(where: { $0.id == request.id }) {
-                rows[index] = request
-            } else {
-                rows.insert(request, at: 0)
-            }
-            if selectedRequestID == nil, isShown(request) {
-                selectedRequestID = request.id
-            }
+    /// Store `updates` (in arrival order). Select the first one if no request is selected,
+    /// and clear the selection if its request was removed.
+    private func capture(_ updates: [CapturedRequest]) {
+        captured.add(updates)
+        if selectedRequestID == nil {
+            selectedRequestID = updates.first(where: isShown)?.id
         }
-        var bodyBytes = rows.reduce(0) { $0 + Self.bodySize(of: $1) }
-        while rows.count > 1, rows.count > Self.maxRequests || bodyBytes > Self.maxBodyBytes {
-            let removed = rows.removeLast()
-            bodyBytes -= Self.bodySize(of: removed)
-            if removed.id == selectedRequestID {
-                selectedRequestID = nil
-            }
+        if let id = selectedRequestID, !captured.contains(id) {
+            selectedRequestID = nil
         }
-        requests = rows
-    }
-
-    /// The same limits for the updates that wait for Resume. The table does not change while paused.
-    private func removeOldestPausedUpdates() {
-        var bodyBytes = pausedUpdates.reduce(0) { $0 + Self.bodySize(of: $1) }
-        while pausedUpdates.count > 1, pausedUpdates.count > Self.maxRequests || bodyBytes > Self.maxBodyBytes {
-            bodyBytes -= Self.bodySize(of: pausedUpdates.removeFirst())
-        }
-    }
-
-    private static func bodySize(of request: CapturedRequest) -> Int {
-        (request.requestBody?.count ?? 0) + (request.responseBody?.count ?? 0)
     }
 
     /// Pause: the table, its counts, and running rows stop changing. Resume: the waiting updates apply in order.
     func togglePause() {
         if isPaused {
-            apply(pausedUpdates)
-            pausedUpdates.removeAll()
+            capture(waiting.requests.reversed())
+            waiting = RequestLog()
         }
         isPaused.toggle()
     }
 
-    /// Number of new requests in `scope` that wait for Resume. Updates of rows in the table
+    /// Number of new requests in `scope` that wait for Resume. Updates of requests in the table
     /// and requests to hidden hosts do not count.
     var waitingRequestCount: Int {
         let shownIDs = Set(requests.map(\.id))
-        return pausedUpdates.filter { !shownIDs.contains($0.id) && isInScope($0) && isShown($0) }.count
+        return waiting.requests.filter { !shownIDs.contains($0.id) && isInScope($0) && isShown($0) }.count
     }
 
     /// Remove a disconnected app and its requests. If the sidebar showed that app, it shows all requests.
@@ -262,8 +225,8 @@ final class SessionStore {
             selectedRequestID = nil
         }
         clients.removeAll { $0.id == id }
-        requests.removeAll { $0.clientID == id }
-        pausedUpdates.removeAll { $0.clientID == id }
+        captured.removeAll { $0.clientID == id }
+        waiting.removeAll { $0.clientID == id }
         if scope == .app(id) {
             scope = .all
         }
@@ -290,28 +253,28 @@ final class SessionStore {
     /// Remove the requests in `scope`, and the updates of `scope` that wait for Resume. The app rows stay.
     /// A removed call that is still in progress does not come back when it finishes.
     func clearRequests() {
-        for request in requests + pausedUpdates where isInScope(request) && !request.isComplete {
+        for request in requests + waiting.requests where isInScope(request) && !request.isComplete {
             clearedCallIDs.insert(request.id)
         }
-        requests.removeAll(where: isInScope)
-        pausedUpdates.removeAll(where: isInScope)
+        captured.removeAll(where: isInScope)
+        waiting.removeAll(where: isInScope)
         if selectedRequest == nil {
             selectedRequestID = nil
         }
     }
 
-    /// True when Clear has something to remove: rows in `scope`, or new requests that wait for Resume.
+    /// True when Clear has something to remove: requests in `scope`, or new requests that wait for Resume.
     var canClear: Bool {
         !scopedRequests.isEmpty || waitingRequestCount > 0
     }
 
     // The derived lists. Each view reads them often, so `rebuildLists()` builds them once for each change
-    // of an input (`requests`, `scope`, `hiddenHosts`, `healthFilter`, `filterText`, `healthLimits`).
-    // With 10,000 rows, building them on each read took about 150 ms for each new request.
+    // of an input (`captured`, `scope`, `hiddenHosts`, `healthFilter`, `filterText`, `healthLimits`).
+    // With 10,000 requests, building them on each read took about 150 ms for each new request.
 
-    /// Rows in `scope`, also the requests to hidden hosts. Clear removes all of them.
+    /// Requests in `scope`, also the requests to hidden hosts. Clear removes all of them.
     private(set) var scopedRequests: [CapturedRequest] = []
-    /// Rows in `scope` without the requests to hidden hosts, before the health filter and `filterText`.
+    /// Requests in `scope` without the requests to hidden hosts, before the health filter and `filterText`.
     private(set) var visibleRequests: [CapturedRequest] = []
     /// Failed, slow, and duplicate requests in `visibleRequests`, before `filterText`.
     private(set) var insights = SessionInsights(requests: [], limits: .defaults)
@@ -330,9 +293,9 @@ final class SessionStore {
         }
         let insights = SessionInsights(requests: visibleRequests, limits: healthLimits)
         self.insights = insights
-        var rows = visibleRequests
+        var filtered = visibleRequests
         if healthFilter != .all {
-            rows = rows.filter { request in
+            filtered = filtered.filter { request in
                 switch healthFilter {
                 case .all: true
                 case .failed: insights.failed.contains(request.id)
@@ -343,13 +306,13 @@ final class SessionStore {
         }
         let trimmed = filterText.trimmingCharacters(in: .whitespacesAndNewlines)
         if !trimmed.isEmpty {
-            rows = rows.filter {
+            filtered = filtered.filter {
                 $0.url.localizedCaseInsensitiveContains(trimmed)
                     || $0.method.localizedCaseInsensitiveContains(trimmed)
                     || ($0.statusCode.map(String.init) ?? "").contains(trimmed)
             }
         }
-        filteredRequests = rows
+        filteredRequests = filtered
     }
 
     private func isInScope(_ request: CapturedRequest) -> Bool {
