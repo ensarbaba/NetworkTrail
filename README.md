@@ -6,6 +6,8 @@ NetworkTrail is a Mac app. It shows the `URLSession` traffic of a Debug iOS app 
 - For the Simulator, you do not add a Swift package to your app, and you do not change its `Info.plist`.
 - For the Simulator, you paste one snippet into your app one time.
 
+![The NetworkTrail window: the apps on the left, the table of requests in the middle, and the selected request with masked secrets on the right](docs/images/networktrail.png)
+
 ## What works now
 
 - A live table of requests with start time, status, method, host, path, size, and duration. You can show or hide each column, except Status and Path.
